@@ -2,6 +2,9 @@
 
 A playful AI workspace where your pets help you write, research, build, and teach.
 
+Created and directed by [CartyChris](https://github.com/CartyChris), who shaped
+the concept, design, and feature direction. Codex assisted with implementation.
+
 **Import into v0:** use this repository’s `main` branch and repository root
 (`package.json` is at the top level). Read [START_HERE.md](START_HERE.md), then ask
 Astra to follow the [full upgrade prompt](handoff/ASTRA_PROMPT.md). The complete
