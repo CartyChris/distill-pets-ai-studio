@@ -2,8 +2,13 @@
 
 A playful AI workspace where your pets help you write, research, build, and teach.
 
-Created and directed by [CartyChris](https://github.com/CartyChris), who shaped
-the concept, design, and feature direction. Codex assisted with implementation.
+## Contributors
+
+1. **[CartyChris](https://github.com/CartyChris)** — creator and product lead.
+   Developed the concept and directed the design and features.
+2. **[Codex](https://github.com/codex)** — implementation assistance.
+
+## Get started
 
 **Import into v0:** use this repository’s `main` branch and repository root
 (`package.json` is at the top level). Read [START_HERE.md](START_HERE.md), then ask
