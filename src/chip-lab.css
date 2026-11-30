@@ -27,6 +27,19 @@
 .chip-lab .lab-response { min-width: 0; padding: 16px; background: var(--paper2); border: 1px solid var(--line); border-radius: 15px; }
 .chip-lab .lab-response pre, .chip-lab .lab-example pre { margin: 13px 0; max-height: 430px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.65; tab-size: 2; overscroll-behavior: contain; }
 .chip-lab .lab-response small { color: var(--muted); }
+.chip-lab .lab-rubric-text { white-space: pre-wrap; }
+.chip-lab .lab-rubric fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-control-radius, 12px);
+}
+.chip-lab .lab-rubric legend { margin: 0; padding: 0 5px; overflow-wrap: anywhere; }
+.chip-lab .lab-rubric label { margin-top: 0; }
 .chip-lab .lab-votes { display: flex; gap: 8px; flex-wrap: wrap; border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 .chip-lab .lab-votes legend { margin: 0 0 8px; }
 .chip-lab .lab-votes button { font-size: 12px; }
@@ -100,5 +113,8 @@
   .chip-lab .lab-votes button { flex: 1 1 105px; }
   .chip-lab .lab-votes button:last-child { flex-basis: 100%; }
   .chip-lab .lab-hero .chip { max-width: 100%; white-space: normal; line-height: 1.5; }
+}
+@media (max-width: 430px) {
+  .chip-lab .lab-rubric fieldset { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .chip-lab * { scroll-behavior: auto; } }

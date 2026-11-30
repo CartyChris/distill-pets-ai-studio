@@ -30,6 +30,9 @@ jobs:
           done
           APP_URL=http://127.0.0.1:5194 npm run test:browser:core
           APP_URL=http://127.0.0.1:5194 npm run test:browser:play
+          APP_URL=http://127.0.0.1:5194 node tests/chip-lab-browser.mjs
+          APP_URL=http://127.0.0.1:5194 node tests/view-directory-browser.mjs
+          APP_URL=http://127.0.0.1:5194 node tests/wilds-discovery-browser.mjs
   rust:
     runs-on: ubuntu-latest
     steps:

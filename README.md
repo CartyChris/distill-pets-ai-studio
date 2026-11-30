@@ -13,9 +13,13 @@ A playful AI workspace where your pets help you write, research, build, and teac
 **Import into v0:** use this repository’s `main` branch and repository root
 (`package.json` is at the top level). Read [START_HERE.md](START_HERE.md), then ask
 Astra to follow the [full upgrade prompt](handoff/ASTRA_PROMPT.md). The complete
-working app is included. Version **0.5.0** adds a playful Wilds activity system,
-a nature-walk passport and a real postcard camera, alongside the Rust/WASM learning
-core, recursive teaching and portable training tools. React/Next migration remains future work.
+working app is included.
+
+**New in 0.6.0**
+
+- Open **All views** or press **Ctrl+K** (**⌘K** on Mac) to find a tool by name or by what you want to do.
+- In **Chip lab**, enter one criterion per line and rate each answer in a blind A/B comparison. Export the ratings with your experiment report.
+- In **Wilds**, visit four biomes and inspect their landmarks to fill a 12-entry field guide. Discoveries stay in your browser between visits.
 
 Meet **Milo, the teacher**, and **Nova, the student**. Each pet is a customizable
 interface for a model you choose through OpenRouter. Give the teacher a task,

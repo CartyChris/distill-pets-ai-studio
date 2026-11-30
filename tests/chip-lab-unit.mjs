@@ -63,15 +63,46 @@ assert.ok(frozen.db.chipLab.runs[0].cases.every(c=>c.baseline.text&&c.learned.te
 assert.ok(frozen.calls[1][1][0].content.includes('CHIP_CONTEXT'));
 assert.ok(!frozen.calls[0][1][0].content.includes('CHIP_CONTEXT'));
 const row=frozen.db.chipLab.runs[0].cases[0];
+const score = (side, value, index='0') => ({
+  id: `lab-rating-${side}`, value,
+  dataset: {labRun:frozen.db.chipLab.runs[0].id,labCase:row.id,labCriterion:index,labSide:side},
+});
+assert.match(frozen.lab.view(), /Rate each criterion/);
+assert.equal(frozen.lab.input(score('A','met')),true);
+assert.equal(row.notes,'','rating input must not write to review notes');
+frozen.lab.change(score('A','met','99'));
+frozen.lab.change(score('A','fabricated'));
+frozen.lab.change(score('A','met'));
+assert.match(frozen.lab.view(), /0 of 1 criteria rated for both responses/);
+assert.equal(row.preference,'','rubric ratings do not cast a preference');
+frozen.lab.change(score('B','missed'));
+assert.match(frozen.lab.view(), /1 of 1 criteria rated for both responses/);
 await frozen.lab.action('lab-vote',{runId:frozen.db.chipLab.runs[0].id,caseId:row.id,vote:'A'});
 assert.equal(row.preference,'A');
 assert.equal(row.revealed,false,'human preference does not automatically unblind setup');
+await frozen.lab.action('lab-reveal',{runId:frozen.db.chipLab.runs[0].id,caseId:row.id});
+frozen.lab.change(score('B','partial'));
+const ratings = [{criterion:'Check factual accuracy.',A:{rating:'met',stage:'blind'},B:{rating:'partial',stage:'revealed'}}];
+assert.deepEqual(row.rubricRatings,ratings);
+assert.deepEqual(cleanChipLab(frozen.db.chipLab).runs[0].cases[0].rubricRatings,ratings);
+frozen.lab.change(score('B',''));
+assert.equal(row.rubricRatings[0].B,null,'a rating can be cleared');
+frozen.lab.change(score('B','partial'));
+const imported = structuredClone(frozen.db.chipLab);
+imported.runs[0].cases[0].rubricRatings.push({criterion:'Injected criterion',A:{rating:'met',stage:'blind'}});
+imported.runs[0].cases[0].rubricRatings[0].B.stage = 'invented';
+assert.deepEqual(cleanChipLab(imported).runs[0].cases[0].rubricRatings,[{...ratings[0],B:null}]);
+const longRubric = frozen.db.chipLab.runs[0].cases[1];
+longRubric.rubric = Array.from({length:7},(_,i) => 'Criterion ' + (i + 1)).join('\n');
+assert.match(frozen.lab.view(), /<summary>Read the original rubric<\/summary>[\s\S]*Criterion 7/);
+assert.doesNotMatch(frozen.lab.view(), /<legend>Criterion 7<\/legend>/);
 await frozen.lab.action('lab-export',{runId:frozen.db.chipLab.runs[0].id});
 assert.equal(frozen.downloads.length,1);
 assert.ok(frozen.downloads[0][1].includes('HELD_OUT_1'));
 frozen.db.lessons=[];
 await frozen.lab.action('lab-export',{runId:frozen.db.chipLab.runs[0].id});
 const retainedReport=JSON.parse(frozen.downloads[1][1]);
+assert.deepEqual(retainedReport.run.cases[0].rubricRatings,ratings);
 assert.equal(retainedReport.run.setup.chip.instructions,'CHIP_CONTEXT');
 assert.equal(retainedReport.run.setup.chip.revision,3);
 assert.equal(retainedReport.run.setup.chip.examples[0].completion,'Known response');
@@ -85,6 +116,8 @@ assert.equal(failed.calls.length,2);
 assert.equal(failed.db.chipLab.runs[0].status,'failed');
 assert.equal(failed.db.chipLab.runs[0].cases[0].baseline.text,'Paid first answer');
 assert.equal(failed.db.chipLab.runs[0].cases[0].learned.status,'failed');
+failed.lab.change({id:'lab-rating-A',value:'met',dataset:{labRun:failed.db.chipLab.runs[0].id,labCase:'case-1',labCriterion:'0',labSide:'A'}});
+assert.deepEqual(failed.db.chipLab.runs[0].cases[0].rubricRatings,[],'failed response pairs cannot be scored');
 
 let release;
 const pending=fixture(()=>new Promise(resolve=>{release=resolve;}));

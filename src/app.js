@@ -19,6 +19,8 @@ import { createForge, cleanForge } from './forge.js';
 import './forge.css';
 import { cleanTeaching, createTeaching, teachingRowPrompts } from './teaching.js';
 import './teaching.css';
+import { STUDIO_VIEWS, connectViewDirectory } from './view-directory.js';
+import './view-directory.css';
 import bundledCatalog from './catalog.json';
 
 const $ = id => document.getElementById(id);
@@ -182,28 +184,7 @@ function button(action, label, cls = '', attrs = '') {
   return `<button data-action="${action}" class="${cls}" ${attrs}>${label}</button>`;
 }
 function navigation(mobile = false) {
-  const labels = {
-    workspace: 'Workspace',
-    chat: 'Conversations',
-    academy: 'Distillation Trail',
-    powers: 'Superpowers',
-    forge: 'Forge studio',
-    teaching: 'Teaching workshop',
-    wilds: 'Wilds',
-    adventure: 'Open World',
-    code: 'Code studio',
-    live: 'Live room',
-    research: 'Research',
-    lessons: 'Model chips',
-    lab: 'Chip lab',
-    compare: 'Compare',
-    pets: 'Pets',
-    customize: 'Customize',
-    settings: 'Settings',
-  };
-  return `<nav class="${mobile ? 'mobile-nav' : ''}" aria-label="${mobile ? 'Mobile' : 'Main'} navigation">${Object.entries(
-    labels
-  )
+  return `<nav class="${mobile ? 'mobile-nav' : ''}" aria-label="${mobile ? 'Mobile' : 'Main'} navigation">${STUDIO_VIEWS
     .map(([id, label]) =>
       button(
         'page',
@@ -554,6 +535,10 @@ function openModal(content) {
   modal.innerHTML = `${button('close', '×', 'close', 'aria-label="Close dialog"')} ${content}`;
   if (!modal.open) modal.showModal();
   paintPets();
+}
+function openViewDirectory() {
+  openModal(`<h2 id="modal-title">Explore Distill Pets AI Studio</h2><div class="view-picker"><label for="studio-view-search">Find a view</label><input id="studio-view-search" type="search" maxlength="100" autocomplete="off" placeholder="Chat, training, postcards…"><p class="help" role="status"></p>${navigation()}</div>`);
+  connectViewDirectory(modal);
 }
 function teachDialog(id) {
   const t = db.tasks.find(x => x.id === id);
@@ -984,7 +969,7 @@ async function onAction(event) {
   if (action === 'play-world') { db.adventure.panel = 'play'; db.adventure.panelOpen = true; page = 'adventure'; save(); render(); return; }
   if (action === 'field-open') return openModal(`<h2 id="modal-title">Personalities & field kit</h2>${fieldKit.view()}`);
   if (action.startsWith('field-')) return fieldKit.action(action, el.dataset);
-  if (action === 'views') return openModal(`<h2 id="modal-title">Explore Distill Pets AI Studio</h2><p class="help">Choose a view. Your agents keep working while you explore.</p><div class="view-picker">${navigation()}</div>`);
+  if (action === 'views') return openViewDirectory();
   if (action === 'history') return openModal(`<h2 id="modal-title">Your saved tasks</h2><p class="help">These results stay on this device and can be read offline.</p><div class="saved-task-list">${db.tasks.slice().reverse().map(t=>button('task', escape(t.prompt.slice(0,100)), '', `data-id="${escape(t.id)}"`)).join('') || '<p>No saved tasks yet.</p>'}</div>`);
   if (action === 'page') {
     page = el.dataset.page;
@@ -1268,6 +1253,13 @@ document.addEventListener('click', e => {
     visibleError = getError(err);
     render();
   });
+});
+document.addEventListener('keydown', event => {
+  if (event.isComposing || event.repeat || event.altKey || event.shiftKey || modal.open) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openViewDirectory();
+  }
 });
 document.addEventListener('submit', e => {
   if (e.target.id === 'task-form') {

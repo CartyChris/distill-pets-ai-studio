@@ -1,0 +1,32 @@
+/* Generated using AppDeploy UI skill */
+.stage-head .view-menu {
+  display: grid !important;
+}
+
+.view-picker label {
+  display: block;
+  margin: 14px 0 7px;
+  font-weight: 650;
+}
+
+.view-picker input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper2);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(16px, calc(16px * var(--ui-scale, 1)));
+}
+
+.view-picker nav button[hidden],
+.view-picker [role='status']:empty {
+  display: none !important;
+}
+
+.view-picker :is(input, button):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

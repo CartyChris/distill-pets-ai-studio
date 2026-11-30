@@ -31,10 +31,17 @@ try {
   assert.ok(calls.every(call=>call.model==='playground/sample'&&call.kind==='compare'));
   assert.deepEqual(calls.map(call=>call.learned),[false,true,false,true]);
   assert.equal(await page.getByText('with chip',{exact:true}).count(),0,'setup starts blind');
+  const criterion = page.getByRole('group',{name:'Accurate, useful, and clear.'});
+  await criterion.getByLabel('Response A',{exact:true}).selectOption('met');
+  await criterion.getByLabel('Response B',{exact:true}).selectOption('missed');
+  await page.getByText('Rate each criterion · 1 of 1 criteria rated for both responses',{exact:true}).waitFor();
+  assert.equal(await criterion.getByText('Rated before reveal',{exact:true}).count(),2);
   await page.getByRole('button',{name:'Prefer A',exact:true}).first().click();
-  await page.locator('[data-lab-run]').first().fill('A is clearer for the stated audience.');
-  await page.locator('[data-lab-run]').first().press('Tab');
+  await page.getByLabel('Review notes',{exact:true}).first().fill('A is clearer for the stated audience.');
+  await page.getByLabel('Review notes',{exact:true}).first().press('Tab');
   await page.getByRole('button',{name:'Reveal A/B setup',exact:true}).first().click();
+  await criterion.getByLabel('Response B',{exact:true}).selectOption('partial');
+  await criterion.getByText('Rated after reveal',{exact:true}).waitFor();
   const revealed=(await page.locator('.lab-response').first().innerText()).toLowerCase();
   assert.ok(revealed.includes('base model')||revealed.includes('with chip'));
   const downloadPromise=page.waitForEvent('download');
@@ -43,7 +50,10 @@ try {
   const report=JSON.parse(await fs.readFile(await download.path(),'utf8'));
   assert.equal(report.run.cases[0].preference,'A');
   assert.equal(report.run.cases[0].notes,'A is clearer for the stated audience.');
-  assert.ok(report.review.includes('Human preference only'));
+  assert.deepEqual(report.run.cases[0].rubricRatings,[{
+    criterion:'Accurate, useful, and clear.', A:{rating:'met',stage:'blind'}, B:{rating:'partial',stage:'revealed'},
+  }]);
+  assert.ok(report.review.includes('Human rubric ratings'));
 
   // Reading an example should never silently approve or select it.
   await page.locator('.lab-example details summary').first().click();
@@ -99,6 +109,8 @@ try {
   assert.equal(retained.setup.chip.instructions,'Explain accurately with a concrete example.');
   assert.equal(retained.setup.chip.revision,3);
   assert.equal(retained.setup.chip.examples[0].completion,'Original approved response.');
+  assert.equal(await criterion.getByLabel('Response A',{exact:true}).inputValue(),'met');
+  assert.equal(await criterion.getByLabel('Response B',{exact:true}).inputValue(),'partial');
   const exportedAgain=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export experiment report',exact:true}).click();
   const retainedExport=JSON.parse(await fs.readFile(await (await exportedAgain).path(),'utf8'));

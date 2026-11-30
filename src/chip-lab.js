@@ -10,6 +10,24 @@ const model = value => typeof value === 'string' && MODEL.test(value) ? value : 
 const one = (value, values, fallback) => values.includes(value) ? value : fallback;
 const uid = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'lab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
 const cleanStatus = value => value === 'running' ? 'stopped' : one(value, ['pending', 'complete', 'failed', 'stopped'], 'pending');
+const MAX_CRITERIA = 6;
+const RATINGS = { met: 'Met', partial: 'Partly met', missed: 'Missed' };
+const completeResponse = output => output?.status === 'complete' && !output.truncated &&
+  !output.error && !!output.text?.trim() && output.text.length <= MAX_OUTPUT;
+const rubricLines = rubric => [...new Set(rubric.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
+const rubricCriteria = rubric => rubricLines(rubric).slice(0, MAX_CRITERIA);
+const validRating = rating => typeof rating === 'string' && Object.hasOwn(RATINGS, rating);
+
+function cleanRubricRatings(row) {
+  if (!Array.isArray(row.rubricRatings) || !completeResponse(row.baseline) || !completeResponse(row.learned)) return [];
+  const clean = entry => validRating(entry?.rating) && ['blind', 'revealed'].includes(entry.stage)
+    ? { rating: entry.rating, stage: entry.stage } : null;
+  return rubricCriteria(row.rubric).flatMap(criterion => {
+    const entry = row.rubricRatings.find(value => value?.criterion === criterion);
+    const A = clean(entry?.A), B = clean(entry?.B);
+    return A || B ? [{ criterion, A, B }] : [];
+  });
+}
 
 // A conservative duplicate check, not a semantic similarity or leakage score.
 export function normalizeLabPrompt(value) {
@@ -35,9 +53,7 @@ function preferenceCases(run) {
   return (Array.isArray(run.cases) ? run.cases : []).filter(row => {
     const outputs = [row?.baseline, row?.learned];
     return !!row?.prompt?.trim() && !!preferredSide(row) &&
-      outputs.every(output => output?.status === 'complete' &&
-        !output.truncated && !output.error && !!output.text?.trim() &&
-        output.text.length <= MAX_OUTPUT) &&
+      outputs.every(completeResponse) &&
       row.baseline.text.trim() !== row.learned.text.trim();
   });
 }
@@ -125,13 +141,16 @@ export function cleanChipLab(value) {
       id: id(r.id), chipId: id(r.chipId), chipTitle: text(r.chipTitle, 80), baseModel: model(r.baseModel),
       demo: !!r.demo, agent: r.agent === 'milo' ? 'milo' : 'nova', created: Number(r.created) || Date.now(),
       status: cleanStatus(r.status), error: text(r.error, 600), setup:setup(r.setup),
-      cases: Array.isArray(r.cases) ? r.cases.slice(0, MAX_CASES).filter(c => c && id(c.id)).map(c => ({
-        id: id(c.id), prompt: text(c.prompt, 12000), rubric: text(c.rubric, 2000),
-        role: c.role === 'development' ? 'development' : 'holdout',
-        baseline: result(c.baseline), learned: result(c.learned),
-        order: c.order === 'learned-first' ? 'learned-first' : 'baseline-first',
-        preference: one(c.preference, ['A', 'B', 'tie'], ''), notes: text(c.notes, 3000), revealed: !!c.revealed,
-      })) : [],
+      cases: Array.isArray(r.cases) ? r.cases.slice(0, MAX_CASES).filter(c => c && id(c.id)).map(c => {
+        const row = {
+          id: id(c.id), prompt: text(c.prompt, 12000), rubric: text(c.rubric, 2000),
+          role: c.role === 'development' ? 'development' : 'holdout',
+          baseline: result(c.baseline), learned: result(c.learned),
+          order: c.order === 'learned-first' ? 'learned-first' : 'baseline-first',
+          preference: one(c.preference, ['A', 'B', 'tie'], ''), notes: text(c.notes, 3000), revealed: !!c.revealed,
+        };
+        return { ...row, rubricRatings: cleanRubricRatings({ ...row, rubricRatings: c.rubricRatings }) };
+      }) : [],
     })) : [],
     activeRun: id(x.activeRun),
     curation: { taskIds: Array.isArray(c.taskIds) ? [...new Set(c.taskIds.map(id).filter(Boolean))].slice(0, 3) : [],
@@ -174,7 +193,36 @@ export function createChipLab(d) {
     return `<option value="">${empty}</option>${items.map(l => `<option value="${h(l.id)}" ${l.id === current ? 'selected' : ''}>${h(l.title)} · r${l.revision || 1}</option>`).join('')}`;
   }
   function caseFields(c, n) {
-    return `<fieldset class="lab-case"><legend>Test task ${n + 1}</legend><label for="lab-prompt-${h(c.id)}">Held-out task</label><textarea id="lab-prompt-${h(c.id)}" data-lab-case="${h(c.id)}" data-lab-field="prompt" maxlength="12000" placeholder="Use a new task the chip has not seen…" ${d.getBusy() ? 'disabled' : ''}>${h(c.prompt)}</textarea>${usedForDevelopment(c.prompt) ? '<p class="lab-note">This prompt was already used for learning. It can measure development progress; choose a fresh task for a final held-out test.</p>' : ''}<label for="lab-rubric-${h(c.id)}">What will you look for?</label><textarea id="lab-rubric-${h(c.id)}" data-lab-case="${h(c.id)}" data-lab-field="rubric" maxlength="2000" placeholder="Accuracy, clear steps, a useful example…" ${d.getBusy() ? 'disabled' : ''}>${h(c.rubric)}</textarea>${state().cases.length > 1 ? btn('lab-remove-case', 'Remove task', '', `data-case-id="${h(c.id)}" ${d.getBusy() ? 'disabled' : ''}`) : ''}</fieldset>`;
+    return `<fieldset class="lab-case"><legend>Test task ${n + 1}</legend><label for="lab-prompt-${h(c.id)}">Held-out task</label><textarea id="lab-prompt-${h(c.id)}" data-lab-case="${h(c.id)}" data-lab-field="prompt" maxlength="12000" placeholder="Use a new task the chip has not seen…" ${d.getBusy() ? 'disabled' : ''}>${h(c.prompt)}</textarea>${usedForDevelopment(c.prompt) ? '<p class="lab-note">This prompt was already used for learning. It can measure development progress; choose a fresh task for a final held-out test.</p>' : ''}<label for="lab-rubric-${h(c.id)}">What will you look for?</label><textarea id="lab-rubric-${h(c.id)}" data-lab-case="${h(c.id)}" data-lab-field="rubric" maxlength="2000" aria-describedby="lab-rubric-help-${h(c.id)}" placeholder="Uses a concrete example" ${d.getBusy() ? 'disabled' : ''}>${h(c.rubric)}</textarea><p class="lab-note" id="lab-rubric-help-${h(c.id)}">Enter one criterion per line. You can rate up to ${MAX_CRITERIA} criteria.</p>${state().cases.length > 1 ? btn('lab-remove-case', 'Remove task', '', `data-case-id="${h(c.id)}" ${d.getBusy() ? 'disabled' : ''}`) : ''}</fieldset>`;
+  }
+  function rubricView(run, row, busy) {
+    const lines = rubricLines(row.rubric);
+    const criteria = lines.slice(0, MAX_CRITERIA);
+    if (!criteria.length) return '<p class="lab-note">No rubric supplied. Use the preference and notes to review this task.</p>';
+    if (!completeResponse(row.baseline) || !completeResponse(row.learned)) {
+      return `<p class="lab-note lab-rubric-text">${h(row.rubric)}</p><p class="lab-note">Rubric ratings require two complete responses.</p>`;
+    }
+    const ratings = cleanRubricRatings(row);
+    const paired = ratings.filter(entry => entry.A && entry.B).length;
+    return `<div class="lab-rubric">
+      <p class="lab-note">Rate each criterion · ${paired} of ${criteria.length} criteria rated for both responses</p>
+      ${criteria.map((criterion, index) => {
+        const saved = ratings.find(entry => entry.criterion === criterion);
+        return `<fieldset><legend>${h(criterion)}</legend>
+          ${['A', 'B'].map(side => {
+            const controlId = `lab-rating-${run.id}-${row.id}-${index}-${side}`;
+            const rating = saved?.[side];
+            return `<div><label for="${h(controlId)}">Response ${side}</label>
+              <select id="${h(controlId)}" data-lab-run="${h(run.id)}" data-lab-case="${h(row.id)}" data-lab-criterion="${index}" data-lab-side="${side}" ${busy ? 'disabled' : ''}>
+                <option value="">Unrated</option>
+                ${Object.entries(RATINGS).map(([value, label]) => `<option value="${value}" ${rating?.rating === value ? 'selected' : ''}>${label}</option>`).join('')}
+              </select>
+              ${rating ? `<small class="lab-note">Rated ${rating.stage === 'blind' ? 'before' : 'after'} reveal</small>` : ''}</div>`;
+          }).join('')}
+        </fieldset>`;
+      }).join('')}
+      ${lines.length > MAX_CRITERIA ? `<details class="lab-snapshot"><summary>Read the original rubric</summary><p class="lab-note lab-rubric-text">${h(row.rubric)}</p></details>` : ''}
+    </div>`;
   }
   function responseView(r, label, setup) {
     return `<article class="lab-response"><span class="eyebrow">Response ${label}${setup ? ' · ' + setup : ''}</span><pre>${h(r.text || (r.status === 'running' ? 'The model is working…' : r.status === 'pending' ? 'Not run yet.' : 'No response returned.'))}</pre>${r.error ? `<p class="error">${h(r.error)}</p>` : ''}${r.truncated ? '<p class="lab-note">Partial or excerpted response. Review this limit before judging the result.</p>' : ''}<small>${h(r.status)}${r.elapsed ? ' · ' + Math.round(r.elapsed / 1000) + 's' : ''}</small></article>`;
@@ -233,8 +281,8 @@ export function createChipLab(d) {
         return `<article class="lab-reviewed-case">
           <span class="lab-data-role">${c.role === 'development' ? 'Development · reused for learning' : 'Held-out · not yet reused for learning'}</span>
           <h3>${h(c.prompt)}</h3>
-          <p class="lab-note"><b>Your rubric:</b> ${h(c.rubric || 'No rubric supplied. Review accuracy and usefulness for this task.')}</p>
           <div class="lab-response-grid">${order.map((side, n) => responseView(c[side], n ? 'B' : 'A', c.revealed ? side === 'learned' ? 'with chip' : 'base model' : '')).join('')}</div>
+          ${rubricView(run, c, busy)}
           <fieldset class="lab-votes"><legend>Your preference</legend>
             ${[['A', 'Prefer A'], ['B', 'Prefer B'], ['tie', 'About the same']].map(([value, label]) =>
               btn('lab-vote', label, c.preference === value ? 'blue' : '',
@@ -295,7 +343,7 @@ export function createChipLab(d) {
     const usedExamples = [];
     for(let i=1;i+1<messages[0].learned.length-1;i+=2) if(messages[0].learned[i].role==='user' && messages[0].learned[i+1].role==='assistant') usedExamples.push({prompt:messages[0].learned[i].content,completion:messages[0].learned[i+1].content});
     const frozenSetup = setup({chip:{...chip,examples:usedExamples,examplesExcerpted:JSON.stringify(usedExamples)!==JSON.stringify(chip.examples)},profile:frozenProfile,baselineSystem:messages[0].baseline[0]?.content,learnedSystem:messages[0].learned[0]?.content});
-    const run = { id: uid(), chipId: chip.id, chipTitle: chip.title, baseModel, setup:frozenSetup, demo, agent, created: Date.now(), status: 'running', error: '', cases: cases.map(c => ({ ...c, role: usedForDevelopment(c.prompt, demo) ? 'development' : 'holdout', baseline: result(null), learned: result(null), order: Math.random() < .5 ? 'baseline-first' : 'learned-first', preference: '', notes: '', revealed: false })) };
+    const run = { id: uid(), chipId: chip.id, chipTitle: chip.title, baseModel, setup:frozenSetup, demo, agent, created: Date.now(), status: 'running', error: '', cases: cases.map(c => ({ ...c, role: usedForDevelopment(c.prompt, demo) ? 'development' : 'holdout', baseline: result(null), learned: result(null), order: Math.random() < .5 ? 'baseline-first' : 'learned-first', preference: '', notes: '', revealed: false, rubricRatings: [] })) };
     s.runs.push(run);s.runs = s.runs.slice(-MAX_RUNS);s.activeRun = run.id;
     const job = { type: 'experiment', run, agent, op: d.start(agent, 'Running a blind chip experiment…'), stopped: false };
     active = job;refresh();
@@ -379,7 +427,7 @@ export function createChipLab(d) {
     if (name === 'lab-stop') { const job = active;if (stop() && job?.op === d.currentOp()) { active = null;d.finish(job.agent, job.op, false);d.render(); }return true; }
     if (name === 'lab-export') {
       const run = s.runs.find(r => r.id === data.runId);if (!run) return true;
-      d.download('pip-chip-lab-' + run.id + '.json', JSON.stringify({ format: 'pip-chip-lab-v1', exported: new Date().toISOString(), scope: 'Prompt and example adaptation; no hosted model weight changes.', review: 'Human preference only. No automated quality score.', run }, null, 2));return true;
+      d.download('pip-chip-lab-' + run.id + '.json', JSON.stringify({ format: 'pip-chip-lab-v1', exported: new Date().toISOString(), scope: 'Prompt and example adaptation; no hosted model weight changes.', review: 'Human rubric ratings, preferences, and notes. No automated quality score.', run }, null, 2));return true;
     }
     if (name === 'lab-preferences' || name === 'lab-preferences-confirm' || name === 'lab-learn-review') {
       if (d.getBusy()) return complain('Finish or stop the current operation before reusing reviews.');
@@ -454,6 +502,7 @@ export function createChipLab(d) {
     if (!element?.id?.startsWith('lab-')) return false;
     if (d.getBusy()) return true;
     const s = state(), data = element.dataset || {};
+    if (data.labCriterion !== undefined) return true;
     if (data.labRun) {
       const row = s.runs.find(r => r.id === data.labRun)?.cases.find(c => c.id === data.labCase);
       if (row) row.notes = String(element.value || '').slice(0, 3000);
@@ -473,6 +522,24 @@ export function createChipLab(d) {
     if (!element?.id?.startsWith('lab-')) return false;
     const s = state(), data = element.dataset || {};
     if (element.id === 'lab-history') { s.activeRun = id(element.value);refresh();return true; }
+    if (data.labCriterion !== undefined) {
+      if (d.getBusy()) return complain('Finish or stop the current operation before changing reviews.');
+      const row = s.runs.find(run => run.id === data.labRun)?.cases.find(item => item.id === data.labCase);
+      const side = data.labSide, value = element.value;
+      if (!row || !completeResponse(row.baseline) || !completeResponse(row.learned) ||
+          !['A', 'B'].includes(side) || (value !== '' && !validRating(value))) return true;
+      if (!/^\d$/.test(data.labCriterion)) return true;
+      const criterion = rubricCriteria(row.rubric)[Number(data.labCriterion)];
+      if (!criterion) return true;
+      const existing = row.rubricRatings.find(entry => entry.criterion === criterion);
+      const entry = { criterion, A: null, B: null, ...existing };
+      entry[side] = value ? { rating: value, stage: row.revealed ? 'revealed' : 'blind' } : null;
+      row.rubricRatings = cleanRubricRatings({
+        ...row, rubricRatings: [...row.rubricRatings.filter(item => item !== existing), entry],
+      });
+      refresh();
+      return true;
+    }
     if (d.getBusy() && !data.labRun) return complain('Finish or stop the current operation before changing lab inputs.');
     if (data.labTask) {
       if (element.checked) {
