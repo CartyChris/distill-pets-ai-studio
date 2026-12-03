@@ -10,7 +10,7 @@ A playful AI workspace where your pets help you write, research, build, and teac
 
 ## Get started
 
-**New in 0.7.0**
+**New in 0.7.1**
 
 - **macOS edition** bundles the application and backend. Assign Ollama, Unsloth Studio, or OpenRouter to either companion. Use a folder in iCloud Drive or another file-sync service to keep your workspace current across Macs. [macOS guide](desktop/README.md)
 - **Single-file HTML edition** opens directly from disk with the compiled Rust/WASM core, Playground, Wilds, diagram renderer, and code previews. OpenRouter live inference uses the network. [Single-file guide](standalone/README.md)

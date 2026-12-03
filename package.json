@@ -1,7 +1,7 @@
 {
   "name": "distill-pets-ai-studio",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "scripts": {
     "dev": "vite --config portable/vite.config.mjs --host 127.0.0.1",
@@ -17,7 +17,7 @@
     "test:browser:play": "node tests/world-play-browser.mjs",
     "build:standalone": "node standalone/build.mjs",
     "build:macos": "python3 desktop/package_macos.py",
-    "test:desktop": "node --test desktop/workspace-sync.test.mjs",
+    "test:desktop": "node --test desktop/workspace-sync.test.mjs desktop/preload.test.mjs",
     "test:desktop:electron": "node desktop/electron-smoke.test.mjs",
     "test:browser:desktop": "node tests/local-desktop-browser.mjs",
     "test:browser:standalone": "node tests/standalone-browser.mjs"
