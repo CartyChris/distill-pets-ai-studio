@@ -1,4 +1,5 @@
 import './studio-evolution.css';
+import { parseLocalModel } from './local-model-id.js';
 
 const safePath = path =>
   typeof path === 'string' &&
@@ -514,32 +515,41 @@ export function createStudio(d) {
         model: 'playground/sample',
       };
     }
+    const model = options.model || db.agents[agent].model;
+    const local = parseLocalModel(model);
+    if (local && !d.hasDesktop?.()) throw Error('Open the desktop app to run this local model.');
+    if (local && kind === 'research') throw Error('Live web research needs an OpenRouter model. Choose one for this companion in Settings.');
     const controller = new AbortController();
     abort = controller;
-    const timeout = setTimeout(() => controller.abort(), 120000);
+    const timeout = setTimeout(() => controller.abort(), local ? 180000 : 120000);
     let response;
     try {
-      // This is an external OpenRouter stream. App-owned endpoints use the same-origin API api client.
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const headers = { 'Content-Type':'application/json' };
+      if (!local) {
+        headers.Authorization = 'Bearer ' + d.getKey();
+        headers['X-Title'] = 'Distill Pets AI Studio Live Studio';
+      }
+      const request = {
+        model, messages, stream: true,
+        max_tokens: options.maxTokens ?? db.maxTokens,
+        temperature: options.temperature ?? db.generation?.temperature ?? 0.7,
+      };
+      if (local) {
+        request.maxTokens = request.max_tokens;
+        if (local.provider === 'unsloth') request.key = d.getLocalKey?.();
+      } else if (kind === 'research') request.plugins = [{ id: 'web', max_results: 5 }];
+      response = await fetch(local ? '/api/desktop/stream' : 'https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + d.getKey(),
-          'X-Title': 'Distill Pets AI Studio Live Studio',
-        },
-        body: JSON.stringify({
-          model: options.model || db.agents[agent].model,
-          messages,
-          stream: true,
-          max_tokens: options.maxTokens ?? db.maxTokens,
-          temperature: options.temperature ?? db.generation?.temperature ?? 0.7,
-          ...(kind === 'research'
-            ? { plugins: [{ id: 'web', max_results: 5 }] }
-            : {}),
-        }),
+        headers,
+        body: JSON.stringify(request),
+        redirect: 'error',
         signal: controller.signal,
       });
       if (!response.ok) {
+        if (local) {
+          const problem = await response.json().catch(() => null);
+          throw Error(problem?.error || 'The local model request failed. Check your model server.');
+        }
         const map = {
           401: 'OpenRouter rejected the key. Check Settings.',
           402: 'OpenRouter needs credits for this model or web search.',
@@ -650,7 +660,7 @@ export function createStudio(d) {
       return {
         text,
         sources,
-        model: options.model || db.agents[agent].model,
+        model,
         truncated: finishReason === 'length',
       };
     } finally {

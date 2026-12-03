@@ -8,9 +8,12 @@ function status() {
   const offline = !navigator.onLine || document.documentElement.dataset.offlineShell === 'true';
   banner.hidden = !offline;
   document.body.classList.toggle('pip-offline', offline);
-  banner.textContent = 'Offline · Your saved work is available. AI and playground requests need a connection.';
+  banner.textContent = globalThis.distillDesktop
+    ? 'Offline · Your saved work, Playground and running local model servers are available.'
+    : 'Offline · Your saved work is available. AI and playground requests need a connection.';
 }
 function mount() {
+  if (globalThis.distillDesktop) return;
   const settings = document.querySelector('.page.settings');
   if (!settings || document.getElementById('pwa-install-card')) return;
   const card = document.createElement('section');
@@ -58,7 +61,7 @@ new MutationObserver(() => {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (color) document.querySelector('meta[name="theme-color"]').content = color;
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-if ('serviceWorker' in navigator && window.isSecureContext) {
+if (!globalThis.distillDesktop && 'serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', async () => {
     try {
       registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });

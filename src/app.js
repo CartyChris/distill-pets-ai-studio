@@ -21,6 +21,8 @@ import { cleanTeaching, createTeaching, teachingRowPrompts } from './teaching.js
 import './teaching.css';
 import { STUDIO_VIEWS, connectViewDirectory } from './view-directory.js';
 import './view-directory.css';
+import { parseLocalModel } from './local-model-id.js';
+import { createDesktopSettings } from './desktop-settings.js';
 import bundledCatalog from './catalog.json';
 
 const $ = id => document.getElementById(id);
@@ -96,10 +98,12 @@ const DEFAULTS = () => ({
   drafts: { task: '', fresh: '' },
 });
 let catalogSource = 'live';
+const desktop = globalThis.distillDesktop;
+if (desktop) document.documentElement.dataset.edition = 'desktop';
 let db = DEFAULTS();
 let storageFailed = false;
 try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
+  const saved = JSON.parse((desktop ? desktop.readWorkspace() : localStorage.getItem(STORAGE)) || 'null');
   if (saved?.version === 1) db = validateBackup(saved);
 } catch {
   storageFailed = true;
@@ -108,6 +112,7 @@ let page = 'workspace',
   selectedTask = null,
   key = '',
   models = [],
+  localModels = [],
   modelError = '',
   busy = false,
   operation = 0,
@@ -166,7 +171,9 @@ function toast(text) {
 function save() {
   db.drafts = { task: draft.slice(0, 30000), fresh: freshTask.slice(0, 20000) };
   try {
-    localStorage.setItem(STORAGE, JSON.stringify(db));
+    const serialized = JSON.stringify(db);
+    if (desktop) desktopSettings.save(serialized);
+    else localStorage.setItem(STORAGE, serialized);
   } catch {
     storageFailed = true;
     toast(
@@ -252,7 +259,7 @@ function render() {
       )
       .join('') ||
     '<p class="help" style="padding:0 8px">Your first good idea starts here.</p>'
-  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${db.mode === 'demo' ? 'Playground' : key ? 'Key connected' : 'Connect OpenRouter'}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
+  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
   const dock = root.querySelector('.mobile-nav');
   if (dock) {
     dock.scrollLeft = navScroll;
@@ -315,11 +322,18 @@ function petsPage() {
       ''
     )}</div><div class="card" style="margin-top:20px"><span class="eyebrow">A LITTLE TIME TOGETHER</span><h2>Take the fun outside.</h2><p class="help">Pack a pocket picnic, share a story, dance among the flowers, and make a postcard in the Wilds. Your nature-walk passport remembers the places you reach.</p><div class="row">${button('play-world','♡ Open the play corner','blue')}${button('field-open','Dress up the duo')}</div></div><div class="notice" style="margin-top:20px">Pets are playful companions. Treats and play change their mood; lessons change the instructions they receive. To give a pet a learned approach, equip a chip from the model library.</div>`;
 }
+function availableModels() { return [...localModels, ...models]; }
+function studioModeLabel() {
+  if (db.mode === 'demo') return 'Playground';
+  const localCount = ['milo', 'nova'].filter(id => parseLocalModel(db.agents[id].model)).length;
+  if (desktop && localCount) return localCount === 2 ? 'Local models' : 'Local + OpenRouter';
+  return key ? 'Key connected' : 'Connect OpenRouter';
+}
 function modelOptions(current) {
-  const filtered = models.filter(m =>
+  const filtered = availableModels().filter(m =>
     `${m.id} ${m.name}`.toLowerCase().includes(search.toLowerCase())
   );
-  return `<option value="">Choose a model</option>${current && !filtered.some(m => m.id === current) ? `<option selected value="${escape(current)}">${escape(current)}</option>` : ''}${filtered.map(m => `<option value="${escape(m.id)}" ${m.id === current ? 'selected' : ''}>${escape(m.name)} · ${m.id.endsWith(':free') || (Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0) ? 'free' : price(m)}</option>`).join('')}`;
+  return `<option value="">Choose a model</option>${current && !filtered.some(m => m.id === current) ? `<option selected value="${escape(current)}">${escape(current)}</option>` : ''}${filtered.map(m => `<option value="${escape(m.id)}" ${m.id === current ? 'selected' : ''}>${escape(m.name)} · ${m.provider ? 'on this device' : m.id.endsWith(':free') || (Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0) ? 'free' : price(m)}</option>`).join('')}`;
 }
 function price(m) {
   const p = Number(m.pricing?.prompt);
@@ -332,7 +346,7 @@ function generationControls() {
   return `<details class="generation-controls"><summary>Response studio · brief, style & creativity</summary><p class="help">These preferences apply to new tasks and generations. Conversations and active runs keep their original instruction profile. A requested file format takes precedence.</p><div class="generation-grid"><div><label class="label" for="generation-style">Response style</label><select id="generation-style" ${disabled}>${Object.entries({balanced:'Balanced',concise:'Concise',detailed:'Detailed',stepwise:'Step by step'}).map(([id,label])=>`<option value="${id}" ${g.style===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label class="label" for="generation-format">Preferred format</label><select id="generation-format" ${disabled}>${Object.entries({plain:'Plain text',markdown:'Markdown',json:'JSON when suitable'}).map(([id,label])=>`<option value="${id}" ${g.format===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label class="label" for="generation-temperature">Creativity</label><select id="generation-temperature" ${disabled}>${[[0,'Focused · 0'],[0.3,'Steady · 0.3'],[0.7,'Balanced · 0.7'],[1,'Inventive · 1'],[1.5,'Exploratory · 1.5']].map(([id,label])=>`<option value="${id}" ${g.temperature===id?'selected':''}>${label}</option>`).join('')}</select></div></div><label class="label" for="generation-brief">Workspace brief</label><textarea id="generation-brief" maxlength="6000" placeholder="Audience, project context, accessibility goals, preferred tone…" ${disabled}>${escape(g.brief)}</textarea><p class="help">A reusable user brief, not an extra model call. Temperature support varies by model. Do not put API keys or passwords in saved notes.</p></details>`;
 }
 function settingsPage() {
-  return `${generationControls()}<div class="card"><div class="row between"><h2 style="margin:0">Your OpenRouter connection</h2><span class="chip">${key ? 'Key in this tab' : 'No key added'}</span></div><p class="help">Use any available OpenRouter model that supports text chat. Models and prices come from the live catalog. You can also enter a model ID directly.</p><label class="label" for="api-key">OpenRouter API key</label><input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" value="${escape(key)}"><p class="help">Kept in memory for this tab. Sent over HTTPS to Distill Pets AI Studio’s backend and OpenRouter for your requests. Never saved in your workspace or exports.</p><div class="row" style="margin-top:14px">${button('connect-key', 'Use live OpenRouter', 'primary')}${button('forget-key', 'Forget key')}${button('demo', 'Try the playground')}</div><p class="help"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get an OpenRouter key ↗</a> · Provider credits and model availability apply.</p></div><div class="card"><div class="row between"><h2 style="margin:0">Pick your brains</h2>${button('models', 'Refresh models', '', busy ? 'disabled' : '')}</div><p class="help">${models.length ? `${models.length} text-output models available${catalogSource === 'bundled' ? ' · bundled catalog from ' + bundledCatalog.updated : ' · live catalog'}` : 'Load the current catalog, or paste a model ID below.'} · Prices shown are per million input tokens. Output and reasoning costs vary by provider.</p>${modelError ? `<div class="error">${escape(modelError)}</div>` : ''}<label class="label" for="model-search">Search models</label><input id="model-search" type="search" placeholder="Try Claude, GPT, Gemini, Llama…" value="${escape(search)}"><div class="details-grid">${['milo', 'nova'].map(id => `<div><label class="label" for="model-${id}">${escape(db.agents[id].name)} · ${id === 'milo' ? 'teacher' : 'learner'}</label><select id="model-${id}" data-model-select="${id}">${modelOptions(db.agents[id].model)}</select><label class="label" for="custom-${id}">Or enter a model ID</label><input id="custom-${id}" data-model-custom="${id}" value="${escape(db.agents[id].model)}" placeholder="provider/model-name" maxlength="200" spellcheck="false"></div>`).join('')}</div><p class="help">The same model can play both roles. Start with a stronger teacher and a smaller learner if cost savings matter. Image-only, audio-only, and embedding models need different interfaces.</p></div><div class="card"><h2>The little details</h2><label class="label" for="max-tokens">Maximum output tokens per call</label><select id="max-tokens">${[1024, 2048, 4096, 8000].map(n => `<option value="${n}" ${db.maxTokens === n ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help">Deep work makes two calls: draft, then a quality pass. Teaching uses one teacher call; comparison uses two learner calls. Stop prevents further steps; an already submitted provider call may still use credits.</p><div class="row" style="margin-top:18px">${button('backup', 'Export workspace')}${button('import', 'Import workspace')}${button('theme', 'Toggle color theme')}${button('clear', 'Clear workspace')}</div><input id="import-file" type="file" accept="application/json,.json" hidden><p class="help">Your workspace stays in this browser. Export regularly. Import replaces local tasks, lessons, and preferences after confirmation. Exports never include your key.</p></div><div class="notice"><b>Small interface. Honest capabilities.</b><br>Distill Pets AI Studio handles text tasks through OpenRouter. Research uses OpenRouter web search. Code previews run in an isolated browser frame; there is no terminal or system access. Teaching is prompt and example distillation. JSONL is a starting dataset for a separate, provider-supported training workflow.</div>`;
+  return `${desktopSettings?.view() || ''}${generationControls()}<div class="card"><div class="row between"><h2 style="margin:0">Your OpenRouter connection</h2><span class="chip">${key ? 'Key in this tab' : 'No key added'}</span></div><p class="help">Use any available OpenRouter model that supports text chat. Models and prices come from the live catalog. You can also enter a model ID directly.</p><label class="label" for="api-key">OpenRouter API key</label><input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" value="${escape(key)}"><p class="help">${document.documentElement.dataset.edition === 'standalone' ? 'Sent directly to OpenRouter over HTTPS when you run a live request.' : 'Sent to the studio’s API and OpenRouter when you run a live request.'} Kept in memory and excluded from workspace backups.</p><div class="row" style="margin-top:14px">${button('connect-key', 'Use live OpenRouter', 'primary')}${button('forget-key', 'Forget key')}${button('demo', 'Try the playground')}</div><p class="help"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get an OpenRouter key ↗</a> · Provider credits and model availability apply.</p></div><div class="card"><div class="row between"><h2 style="margin:0">Pick your brains</h2>${button('models', 'Refresh models', '', busy ? 'disabled' : '')}</div><p class="help">${models.length ? `${models.length} text-output models available${catalogSource === 'bundled' ? ' · bundled catalog from ' + bundledCatalog.updated : ' · live catalog'}` : 'Load the current catalog, or paste a model ID below.'} · Prices shown are per million input tokens. Output and reasoning costs vary by provider.</p>${modelError ? `<div class="error">${escape(modelError)}</div>` : ''}<label class="label" for="model-search">Search models</label><input id="model-search" type="search" placeholder="Try Claude, GPT, Gemini, Llama…" value="${escape(search)}"><div class="details-grid">${['milo', 'nova'].map(id => `<div><label class="label" for="model-${id}">${escape(db.agents[id].name)} · ${id === 'milo' ? 'teacher' : 'learner'}</label><select id="model-${id}" data-model-select="${id}">${modelOptions(db.agents[id].model)}</select><label class="label" for="custom-${id}">Or enter a model ID</label><input id="custom-${id}" data-model-custom="${id}" value="${escape(db.agents[id].model)}" placeholder="provider/model-name" maxlength="200" spellcheck="false"></div>`).join('')}</div><p class="help">The same model can play both roles. Start with a stronger teacher and a smaller learner if cost savings matter. Image-only, audio-only, and embedding models need different interfaces.</p></div><div class="card"><h2>The little details</h2><label class="label" for="max-tokens">Maximum output tokens per call</label><select id="max-tokens">${[1024, 2048, 4096, 8000].map(n => `<option value="${n}" ${db.maxTokens === n ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help">Deep work makes two calls: draft, then a quality pass. Teaching uses one teacher call; comparison uses two learner calls. Stop prevents further steps; an already submitted provider call may still use credits.</p><div class="row" style="margin-top:18px">${button('backup', 'Export workspace')}${button('import', 'Import workspace')}${button('theme', 'Toggle color theme')}${button('clear', 'Clear workspace')}</div><input id="import-file" type="file" accept="application/json,.json" hidden><p class="help">${desktop ? 'The app saves on this Mac and can sync through a folder you choose.' : 'Your workspace stays in this browser. Export regularly.'} Import replaces local tasks, lessons, and preferences after confirmation. Exports never include your key.</p></div><div class="notice"><b>Small interface. Honest capabilities.</b><br>Distill Pets AI Studio handles text tasks through OpenRouter. Research uses OpenRouter web search. Code previews run in an isolated browser frame; there is no terminal or system access. Teaching is prompt and example distillation. JSONL is a starting dataset for a separate, provider-supported training workflow.</div>`;
 }
 function usageText(u) {
   return [
@@ -361,16 +375,19 @@ function getError(e) {
 }
 async function completion(agent, messages, kind, op, opts = {}) {
   if (op !== operation) throw new Error('Stopped');
-  const result = await api.post('/api/complete', {
-    model: db.agents[agent].model,
+  const model = opts.model ?? db.agents[agent].model;
+  const local = db.mode === 'live' ? parseLocalModel(model) : null;
+  if (local && !desktop) throw new Error('Open the desktop app to run this local model.');
+  const result = await api.post(local ? '/api/desktop/complete' : '/api/complete', {
+    ...opts,
+    model,
     messages,
-    key: db.mode === 'live' ? key : undefined,
+    key: local ? (local.provider === 'unsloth' ? desktopSettings.getKey() : undefined) : db.mode === 'live' ? key : undefined,
     demo: db.mode === 'demo',
     kind,
-    maxTokens: db.maxTokens,
-    temperature: db.generation.temperature,
-    ...opts,
-  });
+    maxTokens: opts.maxTokens ?? db.maxTokens,
+    temperature: opts.temperature ?? db.generation.temperature,
+  }, local ? { timeoutMs:180000 } : undefined);
   if (op !== operation) throw new Error('Stopped');
   if (result.data.error) throw new Error(result.data.error);
   if (typeof result.data.text !== 'string' || !result.data.text.trim())
@@ -379,12 +396,19 @@ async function completion(agent, messages, kind, op, opts = {}) {
 }
 function ready(agent, modelOverride) {
   if (db.mode === 'demo') return true;
+  const id = modelOverride || db.agents[agent].model;
+  if (parseLocalModel(id)) {
+    if (desktop) return true;
+    visibleError = 'Open the desktop app to run this local model, or choose an OpenRouter model in Settings.';
+    render();
+    return false;
+  }
   if (!key) {
     visibleError = 'Add your OpenRouter key in Settings to run a live task.';
     render();
     return false;
   }
-  if (!(modelOverride || db.agents[agent].model)) {
+  if (!id) {
     visibleError = `Choose a model for ${db.agents[agent].name} in Settings first.`;
     render();
     return false;
@@ -698,14 +722,14 @@ async function compareRun() {
     finish('nova', op, false);
   }
 }
-async function loadModels() {
+async function loadModels({ refresh = false } = {}) {
   modelError = '';
   if (page === 'settings') toast('Loading the OpenRouter catalog…');
   try {
-    const r = await api.get('/api/models');
+    const r = await api.get('/api/models', { refresh });
     if (r.data.error) throw new Error(r.data.error);
     models = r.data.models || [];
-    catalogSource = 'live';
+    catalogSource = r.data.source === 'bundled' ? 'bundled' : 'live';
     models.sort((a, b) => a.name.localeCompare(b.name));
     if (
       page === 'settings' &&
@@ -940,6 +964,7 @@ async function onAction(event) {
   const el = event.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const action = el.dataset.action;
+  if (action.startsWith('desktop-') && desktopSettings) return desktopSettings.action(action);
   if (action === 'send') return;
   if (action.startsWith('lab-')) {
     const result = await chipLab.action(action, el.dataset);
@@ -1027,7 +1052,7 @@ async function onAction(event) {
     key = '';
     render();
     toast('Key forgotten.');
-  } else if (action === 'models') loadModels();
+  } else if (action === 'models') loadModels({ refresh:true });
   else if (action === 'prompt') {
     draft = el.dataset.prompt;
     render();
@@ -1278,6 +1303,7 @@ document.addEventListener('input', e => {
   if (conversations.input(e.target)) return;
   if (e.target.id === 'generation-brief') { db.generation.brief=e.target.value.slice(0,6000);save();return; }
   if (e.target.id === 'api-key') key = e.target.value.trim();
+  if (e.target.id === 'desktop-unsloth-key') desktopSettings?.setKey(e.target.value);
   if (e.target.id === 'task-input') draft = e.target.value;
   if (e.target.id === 'fresh-task') freshTask = e.target.value;
   if (['task-input', 'fresh-task'].includes(e.target.id)) { clearTimeout(saveDraft.timer); saveDraft.timer = setTimeout(save, 250); }
@@ -1289,6 +1315,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'desktop-unsloth-key') { void desktopSettings?.refreshModels(); return; }
   if (t.id === 'learn-import-file') { teaching.importData(t.files?.[0]).catch(error => toast(getError(error))); t.value = ''; return; }
   if (teaching.change(t)) return;
   if (t.id === 'power-import-file') { superpowers.importData(t.files?.[0]).catch(error => toast(getError(error))); return; }
@@ -1307,6 +1334,7 @@ document.addEventListener('change', e => {
     if (busy)
       return toast('Stop the current operation before changing models.');
     db.agents[t.dataset.modelSelect].model = t.value;
+    if (desktop && parseLocalModel(t.value)) db.mode = 'live';
     db.agents[t.dataset.modelSelect].chipId = null;
     save();
     render();
@@ -1315,6 +1343,7 @@ document.addEventListener('change', e => {
     if (busy)
       return toast('Stop the current operation before changing models.');
     db.agents[t.dataset.modelCustom].model = t.value.trim();
+    if (desktop && parseLocalModel(t.value.trim())) db.mode = 'live';
     db.agents[t.dataset.modelCustom].chipId = null;
     save();
     render();
@@ -1348,12 +1377,16 @@ modal.addEventListener('click', e => {
   }
 });
 let pixelFrame = 0;
+const paintedSprites = new WeakMap();
+const outfitTilePose = { eyes: 'happy', mouth: 'smile' };
 function paintPets() {
   const reduced = db.appearance.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('canvas[data-pet]').forEach(canvas => {
+    const outfitTile = canvas.parentElement.matches('.outfit-tile, .field-outfit');
+    if (outfitTile && canvas.closest('details:not([open])')) return;
     const animal = ANIMALS.find(a => a.id === canvas.dataset.pet) || ANIMALS[0];
     const mood = moods[canvas.dataset.owner];
-    const pose = {
+    const pose = outfitTile ? outfitTilePose : {
       eyes:
         !reduced && pixelFrame % 29 === 0
           ? 'blink'
@@ -1368,15 +1401,21 @@ function paintPets() {
       tail: !reduced && pixelFrame % 2 === 0 ? 1 : 0,
       arms: mood === 'excited' ? 'up' : null,
     };
+    const accessory = cleanOutfit(canvas.dataset.outfitPreview || db.agents[canvas.dataset.owner]?.outfit);
+    const sprite = getSprite(animal, pose, accessory);
+    if (paintedSprites.get(canvas) === sprite) return;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 36, 48);
-    ctx.drawImage(
-      getSprite(animal, pose, cleanOutfit(canvas.dataset.outfitPreview || db.agents[canvas.dataset.owner]?.outfit)),
-      0,
-      0
-    );
+    ctx.drawImage(sprite, 0, 0);
+    paintedSprites.set(canvas, sprite);
   });
 }
+document.addEventListener('toggle', event => {
+  if (event.target instanceof HTMLDetailsElement && event.target.open &&
+      (event.target.hasAttribute('data-field-companion') || event.target.hasAttribute('data-field-wardrobe'))) {
+    paintPets();
+  }
+}, true);
 setInterval(() => {
   if (document.hidden) return;
   pixelFrame++;
@@ -1614,6 +1653,23 @@ const teaching = createTeaching({
 
 const conversations = createConversations({getDB:()=>db,escape,button,save,render,toast,openModal,download,getBusy:()=>busy,ready,start,finish,currentOp:()=>operation,studentMessages,lesson,stream:(...args)=>studio.stream(...args),setPage:v=>{page=v;visibleError='';render();},openTask:id=>{selectedTask=id;page='workspace';render();}});
 
+const desktopSettings = desktop ? createDesktopSettings(desktop, {
+  escape, button, toast, isBusy:() => busy,
+  onModels(items) {
+    localModels = items;
+    for (const id of ['milo', 'nova']) {
+      const select = $('model-' + id);
+      if (select) select.innerHTML = modelOptions(db.agents[id].model);
+    }
+  },
+  applyWorkspace(serialized) {
+    db = validateBackup(JSON.parse(serialized));
+    draft = db.drafts.task;
+    freshTask = db.drafts.fresh;
+    selectedTask = null;
+    render();
+  },
+}) : null;
 const studio = createStudio({
   getDB: () => db,
   save,
@@ -1625,6 +1681,8 @@ const studio = createStudio({
   toast,
   ready,
   getKey: () => key,
+  getLocalKey: () => desktopSettings?.getKey(),
+  hasDesktop: () => Boolean(desktop),
   getPage: () => page,
   setPage: v => {
     page = v;
@@ -1646,4 +1704,8 @@ const studio = createStudio({
   openModal,
 });
 render();
-loadModels();
+if (desktopSettings) {
+  models = bundledCatalog.models;
+  catalogSource = 'bundled';
+  desktopSettings.start();
+} else loadModels();

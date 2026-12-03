@@ -2,6 +2,8 @@ import path from 'node:path';
 import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
+import { timingSafeEqual } from 'node:crypto';
+import { Readable } from 'node:stream';
 
 const BODY_LIMIT = 1024 * 1024;
 const MIME = {
@@ -87,8 +89,10 @@ function safeResult(result) {
 }
 
 /** Same handler in development and production; API bodies are never logged. */
-export async function createRequestHandler({ handler, staticDir, bodyLimit = BODY_LIMIT, publicOrigin } = {}) {
+export async function createRequestHandler({ handler, staticDir, bodyLimit = BODY_LIMIT, publicOrigin, desktopApi, desktopToken } = {}) {
   if (typeof handler !== 'function') throw new TypeError('A backend handler is required.');
+  if (desktopApi && (typeof desktopToken !== 'string' || !desktopToken)) throw new TypeError('Desktop API requires an access token.');
+  const desktopSecret = desktopApi ? Buffer.from(desktopToken) : null;
   const root = staticDir ? await realpath(staticDir) : null;
   const origin = publicOrigin ? new URL(publicOrigin).origin : undefined;
   const limit = Math.min(BODY_LIMIT, Math.max(1024, Number(bodyLimit) || BODY_LIMIT));
@@ -101,11 +105,29 @@ export async function createRequestHandler({ handler, staticDir, bodyLimit = BOD
       const pathname = decodedPath(req.url);
       if (pathname === '/api' || pathname.startsWith('/api/')) {
         if (isCrossOrigin(req, origin)) return writeJSON(res, 403, { error: 'Use the API from this application’s own origin.' });
+        if (desktopSecret) {
+          const supplied = Buffer.from(String(req.headers['x-distill-desktop'] || ''));
+          if (supplied.length !== desktopSecret.length || !timingSafeEqual(supplied, desktopSecret)) {
+            req.resume();
+            return writeJSON(res, 403, { error: 'Use this API from the desktop app.' });
+          }
+        }
         const method = String(req.method || 'GET').toUpperCase();
         const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readJSON(req, limit) : null;
         const query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
         const abort = new AbortController();
         req.once('aborted', () => abort.abort());
+        res.once('close', () => { if (!res.writableFinished) abort.abort(); });
+        if (desktopApi && pathname.startsWith('/api/desktop/')) {
+          const response = await desktopApi({ method, path: pathname, body, signal: abort.signal });
+          if (res.destroyed) { await response.body?.cancel(); return; }
+          const headers = { ...BASE_HEADERS, 'Cache-Control':'no-store', 'Content-Type':response.headers.get('content-type') || 'application/json' };
+          if (response.headers.has('allow')) headers.Allow = response.headers.get('allow');
+          res.writeHead(response.status, headers);
+          if (response.body) await pipeline(Readable.fromWeb(response.body), res);
+          else res.end();
+          return;
+        }
         const result = safeResult(await handler({ method, path: pathname, body, query, headers: req.headers, signal: abort.signal }));
         if (!res.destroyed) {
           res.writeHead(result.status, { ...BASE_HEADERS, ...result.headers, 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(result.body) });

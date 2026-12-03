@@ -22,7 +22,8 @@ async function request(method, path, body, options = {}) {
   const relayAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener('abort', relayAbort, { once: true });
-  const timer = setTimeout(() => controller.abort(), 70000);
+  const timeout = Math.min(180000, Math.max(1000, Number(options.timeoutMs) || 70000));
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(apiPath(path), {
       method,

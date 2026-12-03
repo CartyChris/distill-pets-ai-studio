@@ -1,4 +1,4 @@
-import { ANIMALS, getSprite } from './pixels.js';
+import { ANIMALS } from './pixels.js';
 
 export const OUTFITS = Object.freeze([
   { id: 'none', name: 'Cozy original', mood: 'Ready for anything' },
@@ -10,6 +10,9 @@ export const OUTFITS = Object.freeze([
   { id: 'shades', name: 'Sunglasses', mood: 'Research with style' },
   { id: 'wizard', name: 'Wizard hat', mood: 'A little learning magic' },
   { id: 'crown', name: 'Golden crown', mood: 'Royal problem solver' },
+  { id: 'trail-hat', name: 'Moss trail hat', mood: 'Ready to follow the trail' },
+  { id: 'moon-pin', name: 'Moonrise pin', mood: 'A little moon for late-night ideas' },
+  { id: 'rain-cape', name: 'Golden rain cape', mood: 'Out exploring in any weather' },
 ]);
 
 export const THEMES = Object.freeze({
@@ -146,7 +149,6 @@ export function createCustomizer(deps) {
     queueMicrotask(() => {
       renderPending = false;
       render();
-      requestAnimationFrame(paintPreviews);
     });
   }
   function action(action, element) {
@@ -216,13 +218,5 @@ export function createCustomizer(deps) {
     db.appearance = cleanAppearance(db.appearance);
     return applyAppearance(db.appearance);
   }
-  function paintPreviews() {
-    document.querySelectorAll('canvas[data-outfit-preview]').forEach(canvas => {
-      const animal = ANIMALS.find(pet => pet.id === canvas.dataset.pet) || ANIMALS[0];
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 36, 48);
-      ctx.drawImage(getSprite(animal, { eyes: 'happy', mouth: 'smile', tail: 0 }, cleanOutfit(canvas.dataset.outfitPreview)), 0, 0);
-    });
-  }
-  return { view, action, change, apply, paintPreviews };
+  return { view, action, change, apply };
 }

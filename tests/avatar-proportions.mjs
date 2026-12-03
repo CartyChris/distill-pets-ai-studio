@@ -31,13 +31,8 @@ try {
       if (process.env.AVATAR_CSS) await page.addStyleTag({ content: await fs.readFile(process.env.AVATAR_CSS, 'utf8') });
 
       const view = async id => {
-        if (await page.locator('#adventure-root').isVisible()) {
-          await page.getByRole('button', { name: 'All views', exact: true }).filter({ visible: true }).click();
-          await page.locator('#modal').locator(`[data-page="${id}"]`).click();
-          return;
-        }
-        const mobile = await page.locator('.mobile-nav').isVisible();
-        await page.locator(mobile ? '.mobile-nav' : '.sidebar nav').locator(`[data-page="${id}"]`).click();
+        await page.getByRole('button', { name: 'All views', exact: true }).filter({ visible: true }).click();
+        await page.getByRole('dialog').locator(`[data-page="${id}"]`).click();
       };
       const check = async label => {
         const result = await page.evaluate(() => {
@@ -109,14 +104,31 @@ try {
         for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) if (green((y * canvas.width + x) * 4)) {
           edgeLeft = Math.min(edgeLeft, x); edgeRight = Math.max(edgeRight, x); edgeTop = Math.min(edgeTop, y); edgeBottom = Math.max(edgeBottom, y);
         }
-        let left = canvas.width, top = canvas.height, right = -1, bottom = -1;
-        for (let y = edgeTop; y <= edgeBottom; y++) for (let x = edgeLeft; x <= edgeRight; x++) {
-          const offset = (y * canvas.width + x) * 4;
-          if (!green(offset)) {
-            left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+        // A fractional screenshot can also include part of a border on one
+        // edge. Measure the fox sprite's connected silhouette independently.
+        const seen = new Set();
+        let largest = { pixels: 0, width: 0, height: 0 };
+        for (let y = edgeTop; y <= edgeBottom; y++) {
+          for (let x = edgeLeft; x <= edgeRight; x++) {
+            const start = y * canvas.width + x;
+            if (seen.has(start) || green(start * 4)) continue;
+            const pending = [[x, y]];
+            let left = x, right = x, top = y, bottom = y, count = 0;
+            while (pending.length) {
+              const [px, py] = pending.pop();
+              if (px < edgeLeft || px > edgeRight || py < edgeTop || py > edgeBottom) continue;
+              const index = py * canvas.width + px;
+              if (seen.has(index) || green(index * 4)) continue;
+              seen.add(index);
+              count++;
+              left = Math.min(left, px); right = Math.max(right, px);
+              top = Math.min(top, py); bottom = Math.max(bottom, py);
+              pending.push([px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]);
+            }
+            if (count > largest.pixels) largest = { pixels: count, width: right - left + 1, height: bottom - top + 1 };
           }
         }
-        return { width: right - left + 1, height: bottom - top + 1 };
+        return { width: largest.width, height: largest.height };
       }, png.toString('base64'));
       const relativeStretch = (drawn.width / native.width) / (drawn.height / native.height);
       assert.ok(Math.abs(relativeStretch - 1) < 0.13, `${profile.name} @${scale}: rendered sprite stretched by ${relativeStretch.toFixed(3)}×; native=${JSON.stringify(native)}, rendered=${JSON.stringify(drawn)}`);

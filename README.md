@@ -10,6 +10,12 @@ A playful AI workspace where your pets help you write, research, build, and teac
 
 ## Get started
 
+**New in 0.7.0**
+
+- **macOS edition** bundles the application and backend. Assign Ollama, Unsloth Studio, or OpenRouter to either companion. Use a folder in iCloud Drive or another file-sync service to keep your workspace current across Macs. [macOS guide](desktop/README.md)
+- **Single-file HTML edition** opens directly from disk with the compiled Rust/WASM core, Playground, Wilds, diagram renderer, and code previews. OpenRouter live inference uses the network. [Single-file guide](standalone/README.md)
+- **The red panda** joins the wardrobe with a Moss trail hat, Moonrise pin, and Golden rain cape. Try them in **Customize** or the Wilds **Field kit**.
+
 **Import into v0:** use this repository’s `main` branch and repository root
 (`package.json` is at the top level). Read [START_HERE.md](START_HERE.md), then ask
 Astra to follow the [full upgrade prompt](handoff/ASTRA_PROMPT.md). The complete

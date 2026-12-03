@@ -4,11 +4,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequestHandler } from './http.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export async function startServer({ host = process.env.HOST || '127.0.0.1', port = process.env.PORT || 3000, root = projectRoot, publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
+export async function startServer({ host = process.env.HOST || '127.0.0.1', port = process.env.PORT || 3000, root = projectRoot, publicOrigin = process.env.PUBLIC_ORIGIN, desktopApi, desktopToken } = {}) {
   const number = Number(port);
   if (!Number.isInteger(number) || number < 0 || number > 65535) throw new TypeError('PORT must be a number from 0 to 65535.');
   const { handler } = await import(pathToFileURL(path.join(root, 'build/backend.mjs')).href);
-  const handle = await createRequestHandler({ handler, staticDir: path.join(root, 'dist'), publicOrigin });
+  if (desktopApi && host !== '127.0.0.1') throw new TypeError('The desktop gateway must listen on IPv4 loopback.');
+  const handle = await createRequestHandler({ handler, staticDir: path.join(root, 'dist'), publicOrigin, desktopApi, desktopToken });
   const server = http.createServer(handle);
   server.requestTimeout = 75000;
   server.headersTimeout = 15000;

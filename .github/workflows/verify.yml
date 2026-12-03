@@ -15,10 +15,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:desktop
       - run: npm run test:features
       - run: npm run test:core
       - run: npm run build
+      - run: npm run build:standalone
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser:desktop
+      - run: npm run test:browser:standalone
       - name: Production learning and offline browser checks
         run: |
           PORT=5194 npm start > /tmp/distill-pets-server.log 2>&1 &
@@ -33,6 +37,41 @@ jobs:
           APP_URL=http://127.0.0.1:5194 node tests/chip-lab-browser.mjs
           APP_URL=http://127.0.0.1:5194 node tests/view-directory-browser.mjs
           APP_URL=http://127.0.0.1:5194 node tests/wilds-discovery-browser.mjs
+          APP_URL=http://127.0.0.1:5194 node tests/wardrobe-browser.mjs
+  macos:
+    name: macOS package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:macos -- --arch '${{ matrix.arch }}'
+      - name: Launch the packaged app against local model fixtures
+        run: |
+          archive=$(find build/desktop -maxdepth 1 -name '*-macOS-${{ matrix.arch }}.zip' -print -quit)
+          test -n "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/distill-test"
+          executable="$RUNNER_TEMP/distill-test/Distill Pets AI Studio.app/Contents/MacOS/Electron"
+          test -x "$executable"
+          DISTILL_ELECTRON="$executable" DISTILL_ELECTRON_PACKAGED=1 npm run test:desktop:electron
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distill-pets-macos-${{ matrix.arch }}
+          path: build/desktop/*.zip
+          compression-level: 0
+          if-no-files-found: error
   rust:
     runs-on: ubuntu-latest
     steps:

@@ -443,6 +443,26 @@ const ANIMALS = [
     names: ['Sprout', 'Noodle', 'Moss'],
     deco: 'dragon',
   },
+  {
+    id: 'red-panda',
+    name: 'Red panda',
+    tag: 'Curious canopy rambler',
+    body: '#be593b',
+    belly: '#713b33',
+    feet: '#58312d',
+    arms: '#653830',
+    ear: 'round',
+    earCol: '#f5d4a8',
+    earIn: '#a9523d',
+    muzzle: '#fff0d6',
+    nose: '#3b2627',
+    blush: '#ed9678',
+    tail: 'red-panda',
+    pitch: 0.96,
+    fav: 'bamboo',
+    names: ['Auburn', 'Kumo', 'Sorrel'],
+    deco: 'red-panda',
+  },
 ];
 
 function buildSprite(A, pose, acc) {
@@ -466,6 +486,16 @@ function buildSprite(A, pose, acc) {
       fn: shadeFn(27.5, 33 + TO, 3.8, 6.2, A.body),
     });
     decal(g, mEll(28 + ox, 28.5 + oy, 3, 2.4), A.tailTip);
+  } else if (A.tail === 'red-panda') {
+    const trail = mPath([
+      [24, 41], [28, 40], [30.5, 37], [30.2, 32], [29 + ox, 27 + oy],
+    ], 2.6);
+    paint(g, trail, A.body, {
+      fn: (x, y) => {
+        const band = (y + Math.round((x - 24) * 0.4) - oy + 30) % 8;
+        return band < 3 ? '#874131' : band < 6 ? '#d3774c' : '#f3b57b';
+      },
+    });
   } else if (A.tail === 'stripe') {
     const pts = [
       [25, 40 + TO],
@@ -656,6 +686,15 @@ function buildSprite(A, pose, acc) {
     hd(mEll(CX, hy + 5.8, 5.6, 3.5), '#eef0f5');
     for (const yy of [-8, -5])
       hd(mRect(6, hy + yy, 24, 1), shade(A.body, -0.22));
+  }
+  if (A.deco === 'red-panda') {
+    for (const side of [-1, 1]) {
+      hd(mEll(CX + side * 7, hy - 4.2, 3.2, 2), '#ffe8c1');
+      hd(mEll(CX + side * 8, hy + 3.9, 4.5, 3.4), '#fff0d6');
+      hd(mEll(CX + side * 5.5, hy + 1.3, 2.8, 3.9), '#8f4335');
+    }
+    hd(mEll(CX, hy + 5.7, 5.5, 3.7), A.muzzle);
+    hd(mEll(CX, hy - 5.5, 1.3, 2.8), '#e48358');
   }
   if (A.deco === 'hamster') {
     hd(mEll(CX - 6.8, hy + 5.6, 4.2, 3), '#ffd08c');
@@ -928,19 +967,42 @@ function gridToCanvas(g) {
   return c;
 }
 
-const ACCS = [
-  { id: 'none', name: 'None', price: 0 },
-  { id: 'bow', name: 'Bow', price: 25 },
-  { id: 'scarf', name: 'Scarf', price: 35 },
-  { id: 'flowers', name: 'Flower crown', price: 40 },
-  { id: 'party', name: 'Party hat', price: 45 },
-  { id: 'phones', name: 'Headphones', price: 50 },
-  { id: 'shades', name: 'Sunglasses', price: 60 },
-  { id: 'wizard', name: 'Wizard hat', price: 80 },
-  { id: 'crown', name: 'Crown', price: 100 },
-];
+function drawTrailHat(g, top) {
+  paint(g, mEll(CX, top + 2.5, 11.5, 2.1), '#44654c');
+  paint(g, mEll(CX - 0.5, top - 1.5, 7.2, 4.5), '#91ad75');
+  paint(g, mRect(10, top + 1, 15, 2), '#31523e', { ol: false });
+  paint(g, mRect(10, top + 3, 17, 1), '#b5c695', { ol: false });
+  paint(g, mTri([21, top + 1], [26, top - 5], [25, top + 1]), '#f3b952', { ol: false });
+  g.set(24, top, '#fff1bc');
+}
+
+function drawMoonPin(g, top) {
+  const x = 25, y = top + 5;
+  paint(g, mEll(x, y, 3.6, 3.4), '#37456c');
+  const center = new Set(mEll(x + 1.4, y - 0.9, 2.1, 2.3).map(([px, py]) => key(px, py)));
+  const crescent = mEll(x - 0.7, y + 0.5, 2.5, 2.4).filter(([px, py]) => !center.has(key(px, py)));
+  paint(g, crescent, '#ffe184', { ol: false });
+  g.set(x + 1, y - 1, '#fff3b0');
+}
+
+function drawRainCape(g, hy) {
+  const y = Math.round(hy + 10);
+  const left = mTri([14, y], [10, y + 7], [18, y + 8]);
+  const right = mTri([21, y], [17, y + 8], [25, y + 7]);
+  const collar = mEll(CX, y + 1, 5, 1.5);
+  paint(g, [...left, ...right, ...collar], '#e9a329', {
+    fn: (x, py) => py >= y + 5 || x > 19 ? '#d68e22' : '#ffc85a',
+  });
+  paint(g, mRect(17, y + 2, 1, 5), '#9b5724', { ol: false });
+  for (const offset of [2, 4, 6]) g.set(18, y + offset, '#fff0b7');
+  for (const x of [12, 14, 21, 23]) g.set(x, y + 6, '#ffe291');
+}
+
 function drawAcc(g, id, hy) {
   const top = Math.round(hy - 10);
+  if (id === 'trail-hat') return drawTrailHat(g, top);
+  if (id === 'moon-pin') return drawMoonPin(g, top);
+  if (id === 'rain-cape') return drawRainCape(g, hy);
   if (id === 'bow') {
     const bx = 27,
       by = top + 3;
@@ -1067,17 +1129,29 @@ function drawAcc(g, id, hy) {
       });
   }
 }
-const _sc = {};
-function getSprite(A, pose, acc) {
+const spriteCache = new Map();
+const SPRITE_CACHE_LIMIT = 512;
+function getSprite(animal, pose, accessory) {
   const k =
-    A.id +
+    animal.id +
     '|' +
     ['eyes', 'mouth', 'look', 'tail', 'dy', 'ear', 'arms', 'dirty']
       .map(f => pose[f] || 0)
       .join('|') +
     '|' +
-    (acc || 'none');
-  return _sc[k] || (_sc[k] = buildSprite(A, pose, acc));
+    (accessory || 'none');
+  const cached = spriteCache.get(k);
+  if (cached) {
+    spriteCache.delete(k);
+    spriteCache.set(k, cached);
+    return cached;
+  }
+  const sprite = buildSprite(animal, pose, accessory);
+  if (spriteCache.size >= SPRITE_CACHE_LIMIT) {
+    spriteCache.delete(spriteCache.keys().next().value);
+  }
+  spriteCache.set(k, sprite);
+  return sprite;
 }
 
 export { ANIMALS, getSprite };

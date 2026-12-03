@@ -1,7 +1,7 @@
 {
   "name": "distill-pets-ai-studio",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --config portable/vite.config.mjs --host 127.0.0.1",
@@ -14,7 +14,13 @@
     "test:core": "node tests/learning-core.mjs && node tests/learning-core-parity.mjs",
     "test:core:native": "cargo test --locked --manifest-path core/rust/Cargo.toml",
     "test:browser:core": "node tests/learning-core-browser.mjs",
-    "test:browser:play": "node tests/world-play-browser.mjs"
+    "test:browser:play": "node tests/world-play-browser.mjs",
+    "build:standalone": "node standalone/build.mjs",
+    "build:macos": "python3 desktop/package_macos.py",
+    "test:desktop": "node --test desktop/workspace-sync.test.mjs",
+    "test:desktop:electron": "node desktop/electron-smoke.test.mjs",
+    "test:browser:desktop": "node tests/local-desktop-browser.mjs",
+    "test:browser:standalone": "node tests/standalone-browser.mjs"
   },
   "dependencies": {
     "dompurify": "^3.4.17",
