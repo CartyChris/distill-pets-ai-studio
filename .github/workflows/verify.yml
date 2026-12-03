@@ -1,6 +1,10 @@
 name: Verify source
 on:
   push:
+    tags:
+      - 'v*'
+    branches:
+      - '**'
   pull_request:
 permissions:
   contents: read
@@ -23,6 +27,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser:desktop
       - run: npm run test:browser:standalone
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: distill-pets-standalone
+          path: build/Distill-Pets-Studio.html
+          if-no-files-found: error
       - name: Production learning and offline browser checks
         run: |
           PORT=5194 npm start > /tmp/distill-pets-server.log 2>&1 &
@@ -90,3 +100,28 @@ jobs:
       - run: npm run test:core
       - name: Rebuilt WASM must match the committed source artifact
         run: git diff --exit-code -- src/learning-core/distill_pets_core.wasm core/wasm-manifest.json
+  release-files:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    needs: [verify, macos, rust]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distill-pets-*
+          merge-multiple: true
+          path: release-files
+      - name: Attach the verified builds to the tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          cd release-files
+          test -s Distill-Pets-Studio.html
+          test -s "Distill-Pets-AI-Studio-$version-macOS-arm64.zip"
+          test -s "Distill-Pets-AI-Studio-$version-macOS-x64.zip"
+          sha256sum Distill-Pets-Studio.html "Distill-Pets-AI-Studio-$version-macOS-arm64.zip" "Distill-Pets-AI-Studio-$version-macOS-x64.zip" > SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" Distill-Pets-Studio.html "Distill-Pets-AI-Studio-$version-macOS-arm64.zip" "Distill-Pets-AI-Studio-$version-macOS-x64.zip" SHA256SUMS.txt
