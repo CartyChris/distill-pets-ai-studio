@@ -12,7 +12,7 @@ Teach AI models with pixel pets. Build and review datasets, compare prompts on l
 
 ## Get started
 
-### New in 0.9.0 · Dataset Garden
+### New in 0.9.1 · Dataset Garden
 
 Open **All views → Dataset Garden → Try an orchard lesson**. Pick two answers for training and hold one back to test the model. This short exercise works offline and needs no API key.
 

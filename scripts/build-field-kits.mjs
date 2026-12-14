@@ -17,7 +17,7 @@ const compiled = await build({
   platform: 'browser',
   loader: { '.py': 'text', '.md': 'text', '.txt': 'text' },
 });
-const { buildFieldKit } = await import(
+const { buildFieldKit, gardenZip } = await import(
   'data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
 const example = {
@@ -81,10 +81,31 @@ for (const kind of ['Text', 'Image']) {
         'dry_run',
       );
       run('check_bridge.py');
-      for (const name of ['test_gguf.py','test_teacher.py','test_mlx.py']) {
+      for (const name of ['test_gguf.py', 'test_teacher.py', 'test_mlx.py']) {
         assert.ok(unpacked[name]);
         run(name);
       }
+      // Verify the actual reviewed export against the Python consumer.
+      const reviewed = unzipSync(
+        gardenZip(
+          {
+            rows: [
+              { ...example, decision: 'train' },
+              { prompt: 'A separate test task', response: 'Reserved', decision: 'hold' },
+              { prompt: 'Unreviewed task', response: 'Draft', decision: 'pending' },
+            ],
+            candidate: 'Give a concise answer.',
+          },
+          'Test export',
+        ),
+      );
+      for (const [name, data] of Object.entries(reviewed)) await writeFile(path.join(dir, name), data);
+      const summary = JSON.parse(run('bridge.py', 'inspect'));
+      assert.equal(summary.examples, 1);
+      assert.equal(summary.memory_entries, 1);
+      assert.equal(summary.preference_pairs, 1);
+      assert.doesNotMatch(strFromU8(reviewed['memory.json']), /Reserved|Draft/);
+      assert.equal(JSON.parse(strFromU8(reviewed['heldout.jsonl'])).response, 'Reserved');
       assert.ok(!unpacked['chip.txt']);
       const custom = unzipSync(buildFieldKit(bank, false, 'local', chip));
       assert.equal(strFromU8(custom['chip.txt']), chip.instructions);

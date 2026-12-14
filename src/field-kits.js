@@ -234,7 +234,12 @@ export function gardenZip(lab, instructions) {
       {
         name: 'Reviewed garden',
         enabled: false,
-        entries: train.map((row) => ({ ...row, text: row.prompt + '\n' + row.response })),
+        entries: train.map((row) => ({
+          ...row,
+          title: row.prompt,
+          source: 'Dataset Garden',
+          text: row.prompt + '\n' + row.response,
+        })),
       },
       null,
       2,

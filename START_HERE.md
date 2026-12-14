@@ -1,6 +1,6 @@
 # Distill Pets AI Studio — Astra / v0 handoff
 
-This repository contains the complete current **0.9.0 application source**, its lockfile,
+This repository contains the complete current **0.9.1 application source**, its lockfile,
 tests, PWA assets, pet artwork, Wilds gallery, existing research and documentation,
 plus the handoff below. The working application is included at the repository root.
 Rust/WASM analysis, recursive teaching, reviewed training bundles and Python
