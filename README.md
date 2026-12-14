@@ -12,7 +12,19 @@ Teach AI models with pixel pets. Build and review datasets, compare prompts on l
 
 ## Get started
 
-### New in 0.9.1 · Dataset Garden
+### New in 0.10.0 · Transfer Lab
+
+Open **All views → Transfer Lab → Try a coding lesson** to see a worked example offline. For your own lesson, choose a teacher, a practice student and the model you want to improve. Mix [ChatGPT, Codex, OpenAI API, OpenRouter and local models](docs/course-providers.md) across roles.
+
+![Milo and Nova introduce the three model roles in Transfer Lab](docs/images/transfer-lab.png)
+
+1. Preview each turn. The teacher demonstrates a skill, the student tries it and the teacher corrects the attempt.
+2. Review the examples and permissions. Give the target a fresh task with and without the lesson in separate conversations. Vote before revealing the labels. Save the report and repeat on other tasks.
+3. [Transfer the lesson](docs/transfer-pack.md) as a chip, a private bank, a ZIP or training data. On another Mac, drop the ZIP into Transfer Lab, select your local target and review again. Use the [Codex handoff](bridge/PLAN.md) for a signed-in plan or a separate API key for direct calls.
+
+This passes explicit instructions and examples. It does not copy model weights. Only train with data and models licensed for your use.
+
+### Dataset Garden
 
 Open **All views → Dataset Garden → Try an orchard lesson**. Pick two answers for training and hold one back to test the model. This short exercise works offline and needs no API key.
 

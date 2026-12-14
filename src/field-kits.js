@@ -23,6 +23,9 @@ import mlxRequirements from '../bridge/requirements-mlx.txt?raw';
 import ggufCoach from '../bridge/gguf_coach.py?raw';
 import ggufTests from '../bridge/test_gguf.py?raw';
 import ggufGuide from '../bridge/GGUF.md?raw';
+import handoffTool from '../bridge/plan_handoff.py?raw';
+import handoffCheck from '../bridge/test_plan_handoff.py?raw';
+import handoffHelp from '../bridge/PLAN.md?raw';
 const teacherFiles = {
   'teacher.py': teacherCLI,
   'test_teacher.py': teacherTests,
@@ -30,6 +33,9 @@ const teacherFiles = {
 };
 const textFiles = {
   ...teacherFiles,
+  'plan_handoff.py':handoffTool,
+  'test_plan_handoff.py':handoffCheck,
+  'PLAN.md':handoffHelp,
   'mlx_train.py': mlxRunner,
   'test_mlx.py': mlxTests,
   'MLX.md': mlxGuide,
