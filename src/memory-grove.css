@@ -1,0 +1,287 @@
+.grove {
+  display: grid;
+  gap: 16px;
+  max-width: 1140px;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.grove :is(article, div, label, p, button, select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.grove-banner {
+  background: linear-gradient(113deg, #143e39 0%, #235d4b 60%, #47795e);
+  border-radius: var(--ui-radius, 22px);
+  color: #fffbea;
+  min-height: 146px;
+  padding: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #ffffff25;
+}
+.grove-banner h2 {
+  font-size: clamp(23px, 3vw, 32px);
+  margin: 6px 0;
+  line-height: 1.15;
+}
+.grove-banner .eyebrow {
+  color: #fee3a4;
+}
+.grove-banner p {
+  margin: 0;
+  color: #dfefe0;
+}
+.grove-shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  position: relative;
+  isolation: isolate;
+  border-bottom: 8px solid #e6af70;
+  box-shadow: 0 5px #5635277a;
+  padding: 6px 14px 0;
+}
+.grove-shelf:before {
+  content: '';
+  width: 90px;
+  height: 90px;
+  background: #f2db93;
+  border: 7px solid #fbefb83b;
+  background-clip: padding-box;
+  border-radius: 50%;
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  z-index: -1;
+}
+.grove .grove-shelf i {
+  display: block;
+  width: 16px;
+  height: 62px;
+  border-radius: 3px;
+  background: linear-gradient(#e8855b 13%, #ffd19d 13% 19%, #e8855b 19% 82%, #ffd19d 82% 88%, #e8855b 88%);
+  box-shadow: inset 3px 0 #fff3;
+}
+.grove .grove-shelf i:nth-child(2) {
+  height: 76px;
+  filter: hue-rotate(135deg);
+}
+.grove .grove-shelf i:nth-child(3) {
+  transform: rotate(-12deg);
+  height: 55px;
+  filter: hue-rotate(40deg);
+  margin: 0 9px 0 5px;
+}
+.grove-row,
+.grove-bar,
+.grove-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.grove-bar :is(input, select) {
+  flex: 1 1 190px;
+}
+.grove-search input {
+  flex: 1;
+}
+.grove-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper2);
+}
+.grove-tabs button {
+  flex: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 8px 4px;
+  line-height: 1.25;
+}
+.grove-tabs button[aria-pressed='true'],
+.grove-recipes button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 2px 6px #31231012;
+  border-color: var(--green);
+  color: var(--green);
+}
+.grove-columns {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  align-items: start;
+}
+.grove .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  margin: 0;
+}
+.grove .card :is(h3, h2, p, pre) {
+  margin: 0;
+}
+.grove label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.grove label :is(input, select, textarea) {
+  font-weight: 400;
+}
+.grove-file {
+  padding: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--green) 53%, var(--line));
+  background: color-mix(in srgb, var(--green) 5%, var(--paper));
+  border-radius: 15px;
+}
+.grove .grove-file input {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.grove-file input::file-selector-button {
+  padding: 8px;
+  border: none;
+  border-radius: 9px;
+  background: var(--green);
+  color: var(--paper);
+  font-weight: 600;
+  margin-right: 8px;
+}
+.grove-list {
+  max-height: 460px;
+  overflow: auto;
+}
+.grove details,
+.grove-draft {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--paper2);
+}
+.grove details + details {
+  margin-top: 8px;
+}
+.grove summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.grove summary small {
+  display: block;
+  padding-left: 16px;
+  font-weight: 500;
+}
+.grove .card :is(details, .grove-draft) :is(p, .grove-row) {
+  margin-top: 9px;
+  white-space: pre-wrap;
+}
+.grove .card pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #183830;
+  color: #f4ecd4;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  padding: 14px;
+  border-radius: 12px;
+}
+.grove-recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
+  gap: 8px;
+}
+.grove-recipes button {
+  text-align: left;
+  padding: 13px;
+  display: grid;
+  gap: 4px;
+}
+.grove .grove-danger {
+  color: var(--danger);
+}
+.grove .notice {
+  margin-bottom: 0;
+}
+@media (max-width: 950px) {
+  .grove-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .grove {
+    gap: 12px;
+  }
+  .grove-banner {
+    padding: 17px;
+    min-height: 120px;
+    gap: 6px;
+  }
+  .grove-shelf {
+    padding: 4px 0 0;
+    flex-shrink: 0;
+  }
+  .grove-shelf:before {
+    right: 0;
+    width: 70px;
+    height: 70px;
+  }
+  .grove .grove-shelf i {
+    display: none;
+  }
+  .grove-bar select {
+    flex-basis: 100%;
+  }
+  .grove-bar input {
+    flex-basis: 104px;
+  }
+  .grove .card {
+    padding: 15px;
+  }
+  .grove .grove-tabs button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+  .grove button {
+    min-height: 44px;
+  }
+  .grove-row button {
+    flex: 1 1 auto;
+  }
+}
+.grove :is(h2, h3) {
+  font-weight: 720;
+}
+.grove .help {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.grove .grove-picker {
+  display: none;
+}
+.grove .grove-tabs button {
+  text-align: center;
+}
+.grove details a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 950px) {
+  .grove .grove-picker {
+    display: block;
+  }
+  .grove .grove-recipes {
+    display: none;
+  }
+}
+.grove-draft {
+  display: grid;
+  gap: 10px;
+}

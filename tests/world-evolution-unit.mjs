@@ -17,7 +17,7 @@ for(const biome of ['meadow','archive','coast','workshop']){
 const engine=world.createWorldEngine({getState:()=>({seed:'trail-test',motion:'reduced'})});
 assert.equal(typeof engine.directory,'function','world places are accessible outside the canvas');
 const directory=engine.directory();
-assert.equal(directory.filter(p=>p.type==='landmark').length,17);
+assert.equal(directory.filter(p=>p.type==='landmark').length,29);
 assert.equal(directory.filter(p=>p.type==='npc').length,7);
 const walking=engine.command('walk-to',{id:'flower-class',agent:'nova'});
 assert.equal(walking.navigation.targetId,'flower-class');
@@ -31,3 +31,20 @@ assert.equal(invalid.navigation.targetId,'flower-class','invalid landmarks do no
 assert.equal(engine.command('resume-walk').navigation,null);
 engine.destroy();
 console.log('World evolution unit checks passed: opt-in bounded practice, biome routes, accessible directory, scenic navigation and camera independence.');
+
+// Each trail must be walkable from camp and every visit must survive a reload.
+const { FIELD_STOPS, FIELD_TRAILS, cleanPlaybook } = await import('../src/playbook.js');
+assert.equal(FIELD_TRAILS.length,8);
+assert.deepEqual(cleanPlaybook({visits:generated.landmarks.map(p=>p.id)}).visits.sort(), [...FIELD_STOPS].sort());
+const key = ({x,y}) => x + ',' + y;
+const reachable = new Set([key(generated.camp)]);
+for (let i=0; i<generated.landmarks.length; i++)
+  for (const {a,b} of generated.roads) {
+    if (reachable.has(key(a))) reachable.add(key(b));
+    if (reachable.has(key(b))) reachable.add(key(a));
+  }
+for (const place of generated.landmarks) {
+  assert.ok(reachable.has(key(place)), place.title);
+  assert.ok(place.x>0 && place.x<generated.width && place.y>0 && place.y<generated.height);
+}
+assert.equal(reachable.size,29);

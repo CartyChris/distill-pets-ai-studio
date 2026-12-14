@@ -13,6 +13,10 @@ export const FIELD_TRAILS = Object.freeze([
   { id: 'archive', title: 'A pocket of starlight', glyph: '✧', note: 'Collect questions among books, stars and old ideas.', stops: ['library', 'observatory', 'ruins'], badge: 'Star listener' },
   { id: 'coast', title: 'Follow the tide', glyph: '≈', note: 'Trace a source from the lighthouse to the harbor.', stops: ['lighthouse', 'shells', 'harbor'], badge: 'Shore explorer' },
   { id: 'workshop', title: 'The tinkerer’s trail', glyph: '⚙', note: 'Imagine, test, and take another little turn.', stops: ['workshop', 'bridge', 'windmill'], badge: 'Mossy maker' },
+  { id: 'orchard', title: 'The blossom loop', glyph: '❀', note: 'Ride above the orchard and follow the bunting to market.', stops: ['balloon', 'orchard', 'market'], badge: 'Blossom scout' },
+  { id: 'moon', title: 'Midnight mysteries', glyph: '☾', note: 'Turn a star chart, wish on the moon and find the old gate.', stops: ['orrery', 'moon', 'gate'], badge: 'Moon cartographer' },
+  { id: 'reef', title: 'Sea glass trail', glyph: '⚓', note: 'Fly a kite, stop for lemonade and scan the reef for sails.', stops: ['kite', 'cabana', 'sails'], badge: 'Reef ranger' },
+  { id: 'steam', title: 'The copper line', glyph: '♨', note: 'Follow the smoke from kiln to kettle to railway.', stops: ['kiln', 'kettle', 'station'], badge: 'Copper conductor' },
 ]);
 export const FIELD_STOPS = Object.freeze(['camp', 'honey', 'clock', 'forge', 'crystal', ...FIELD_TRAILS.flatMap(t => t.stops)]);
 const activityIDs = PLAY_ACTIVITIES.map(a => a.id);

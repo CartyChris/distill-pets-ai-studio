@@ -16,9 +16,9 @@ export const WORLD_BIOMES = Object.freeze({
     title: 'Wildflower Commons',
     x: 1730,
     y: 1270,
-    ground: '#b9ce91',
-    dark: '#7ea879',
-    tree: '#71a779',
+    ground: '#93cc62',
+    dark: '#236747',
+    tree: '#449948',
     accent: '#efbf68',
     symbol: '✿',
   },
@@ -26,9 +26,9 @@ export const WORLD_BIOMES = Object.freeze({
     title: 'Starlight Archive',
     x: 4460,
     y: 1120,
-    ground: '#b5b3d2',
-    dark: '#8c96b2',
-    tree: '#9d9abb',
+    ground: '#a697dc',
+    dark: '#443e82',
+    tree: '#7856ad',
     accent: '#d9bfec',
     symbol: '✧',
   },
@@ -36,9 +36,9 @@ export const WORLD_BIOMES = Object.freeze({
     title: 'Whispering Coast',
     x: 4650,
     y: 3010,
-    ground: '#e0d5ae',
-    dark: '#c5bc91',
-    tree: '#7eb5a4',
+    ground: '#f5cf85',
+    dark: '#1b776b',
+    tree: '#359e85',
     accent: '#78cbd2',
     symbol: '≈',
   },
@@ -46,9 +46,9 @@ export const WORLD_BIOMES = Object.freeze({
     title: 'Moss & Copper Hollow',
     x: 1510,
     y: 3030,
-    ground: '#a9bd99',
-    dark: '#82a28a',
-    tree: '#648f84',
+    ground: '#649c69',
+    dark: '#164b44',
+    tree: '#227257',
     accent: '#e5ae7c',
     symbol: '⚙',
   },
@@ -249,6 +249,18 @@ export function generateWorld(seed = 'pip-wilds') {
       'forge',
       'Approved instructions and examples live in portable model chips. Equip another companion to use them.',
     ],
+    ['balloon', 'Bramble Balloon', 640, 1130, 'balloon', 'From the basket the whole meadow fits in one glance. Try asking for the big picture before exploring a detail.'],
+    ['orchard', 'Sunberry Orchard', 575, 470, 'orchard', 'Three different trees share one soil. Look for what your best examples have in common.'],
+    ['market', 'Marigold Market', 2010, 350, 'market', 'Every stall has a different sign. Give each example a label that tells your companion why it matters.'],
+    ['orrery', 'The Clockwork Sky', 4620, 410, 'orrery', 'The planets spin at different speeds. Compare two explanations of the same event at different scales.'],
+    ['moon', 'Moonwish Pool', 5620, 1000, 'moon', 'A reflection can look like a second moon. Check whether two reports share a single source.'],
+    ['gate', 'The Violet Arch', 5550, 1760, 'gate', 'This arch is all that remains of a city. Which parts of the story can you reconstruct from a single clue?'],
+    ['kite', 'Kite Festival', 5260, 2180, 'kite', 'A little tension keeps a kite aloft. Try giving a creative task one useful constraint.'],
+    ['cabana', 'Lemonade Landing', 4250, 2290, 'cabana', 'The recipe calls for one part lemon and two parts water. Use specific quantities where precision matters.'],
+    ['sails', 'Sunset Regatta', 3920, 3660, 'sails', 'Three boats are ready to leave. Ask for several approaches and compare their tradeoffs.'],
+    ['kiln', 'Firebrick Kiln', 490, 3500, 'kiln', 'The potter checks a sample before firing the batch. Try a small test before scaling up.'],
+    ['kettle', 'The Copper Kettle', 1830, 3750, 'kettle', 'Steam curls out of the spout. Describe what you observe separately from why you think it happened.'],
+    ['station', 'Pinecone Station', 2660, 2740, 'station', 'Check the route before boarding. Break the next project into stops with a clear result at each one.'],
   ];
   const landmarks = sites.map(([id, title, x, y, kind, description]) => ({
     id,
@@ -283,16 +295,21 @@ export function generateWorld(seed = 'pip-wilds') {
   route(['camp', 'workshop', 'windmill']);
   route(['workshop', 'forge', 'bridge', 'crystal', 'lighthouse']);
   route(['camp', 'crystal']);
+  route(['oak', 'balloon', 'orchard', 'market', 'honey']);
+  route(['clock', 'orrery', 'observatory', 'moon', 'gate', 'ruins']);
+  route(['gate', 'kite', 'cabana', 'crystal', 'sails', 'harbor']);
+  route(['windmill', 'kiln', 'forge', 'kettle', 'bridge', 'station', 'camp']);
   const assets = [];
-  for (let i = 0; i < 3100; i++) {
+  for (let i = 0; i < 5650; i++) {
     const x = 110 + random() * (WIDTH - 220),
       y = 100 + random() * (HEIGHT - 200),
       biome = biomeAt(x, y),
       roll = random();
     if (
       waterAt(x, y) ||
+      (Math.abs(x - CAMP.x) < 210 && y >= CAMP.y && y < CAMP.y + 410) ||
       roads.some(({ a, b }) => segmentDistance({ x, y }, a, b) < 54) ||
-      landmarks.some((l) => dist(l, { x, y }) < l.radius + 26)
+      landmarks.some((l) => dist(l, { x, y }) < l.radius + 74)
     )
       continue;
     const kind =
@@ -329,7 +346,7 @@ export function generateWorld(seed = 'pip-wilds') {
       id: 'camp-garden-' + i,
       x: CAMP.x + Math.cos(a) * r,
       y: CAMP.y + Math.sin(a) * r * 0.7,
-      kind: i % 5 === 0 ? 'tree' : i % 3 === 0 ? 'mushroom' : 'flowers',
+      kind: i % 5 === 0 && Math.sin(a) < 0.1 ? 'tree' : i % 3 === 0 ? 'mushroom' : 'flowers',
       biome: i % 3 === 0 ? 'archive' : 'meadow',
       variant: i % 5,
       scale: 0.7 + random() * 0.4,
@@ -407,8 +424,8 @@ export function generateWorld(seed = 'pip-wilds') {
       title,
       pet,
       outfit,
-      x: l.x + 105,
-      y: l.y + 92,
+      x: l.x + (id === 'guide' ? 136 : 119),
+      y: l.y + (id === 'guide' ? 15 : 92),
       topic,
       description,
       phase: i * 1.73,
@@ -529,7 +546,7 @@ function drawTree(c, x, y, biome, scale, variant, wind = 0) {
   c.save();
   c.translate(x, y);
   c.scale(scale, scale);
-  oval(c, 7, 4, 44, 14, '#40554428');
+  oval(c, 7, 4, 50, 15, '#183b3650');
   line(
     c,
     [
@@ -616,7 +633,15 @@ function drawTree(c, x, y, biome, scale, variant, wind = 0) {
     oval(c, -27, -h + 35, 39, 36, p.tree);
     oval(c, 28, -h + 34, 37, 38, p.tree);
     oval(c, -7, -h + 7, 41, 35, p.tree);
-    oval(c, -20, -h + 1, 23, 15, '#ffffff24');
+    for (let i=0;i<11;i++) {
+      const a=i*TAU/11;
+      oval(c,Math.cos(a)*47,-h+24+Math.sin(a)*34,19,16,Math.sin(a)>.35?p.dark:p.tree);
+    }
+    oval(c, -20, -h + 1, 23, 15, '#ffff7e35');
+    for (let i=0;i<23;i++) {
+      const lx = Math.sin(i*4)*48, ly = -h+12+Math.cos(i*3.6)*31;
+      line(c,[[lx-6,ly-3],[lx,ly+1],[lx+4,ly-4]],i%3?'#eeff793a':'#16382745',3);
+    }
     if (variant === 3)
       for (let i = 0; i < 6; i++)
         oval(
@@ -676,7 +701,7 @@ function drawSmall(c, o) {
           '#e7a6b2',
         );
   } else if (kind === 'flowers') {
-    const colors = ['#f4d982', '#f5c1c1', '#c4b9e6', '#fff5cf', '#eeaa85'];
+    const colors = ['#ffcd45', '#ff7891', '#ac8cf8', '#fff5cf', '#ff8050'];
     for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * 9,
         h = 12 + ((i * 7 + v * 3) % 15);
@@ -730,7 +755,7 @@ function drawSmall(c, o) {
         -h,
         13 - i * 2,
         8,
-        biome === 'archive' ? '#b497c6' : '#dc9982',
+        biome === 'archive' ? '#b497c6' : '#f05743',
       );
       oval(c, x - 5, -h - 2, 2, 2, '#ffe8cb');
     }
@@ -766,6 +791,194 @@ function drawSmall(c, o) {
   c.restore();
 }
 
+// Compact vector scenes share the same drawing primitives as the original sites.
+function drawTrailScene(c, kind, t) {
+  const ink = '#4e3545', cream = '#fff1b8', gold = '#ffbf34', coral = '#ee5743', teal = '#197b71';
+  const block = (x, y, w, h, fill, radius = 4) => {
+    round(c, x, y, w, h, radius);
+    c.fillStyle = fill;
+    c.fill();
+  };
+  const beam = (x, y, u, v, color = ink, width = 5) => line(c, [[x,y],[u,v]], color, width);
+  if (kind === 'balloon') {
+    c.translate(0, Math.sin(t) * 7);
+    for (const side of [-1,1]) beam(side*34,-80,side*16,-25);
+    for (let i=0;i<3;i++) oval(c,0,-124,66-i*23,62,[coral,cream,'#f57b37'][i]);
+    block(-24,-40,48,29,ink);
+    block(-21,-39,42,22,'#cca05c');
+    block(-27,-43,54,8,gold);
+    star(c,0,-124,18,cream);
+  } else if (kind === 'orchard') {
+    for (const x of [-52,52,0]) {
+      const y = x ? -46 : 0;
+      drawTree(c,x,y,'meadow',.85,1,Math.sin(t+x)*2);
+      for (let j=0;j<8;j++) {
+        const u=x+Math.cos(j*2)*38, v=y-76+Math.sin(j*2)*29;
+        oval(c,u,v,8,8,coral);
+        oval(c,u-2,v-3,2,2,cream);
+      }
+    }
+  } else if (kind==='market' || kind==='cabana') {
+    const color = kind==='market' ? coral : teal;
+    for (const x of [-70,70]) beam(x,-102,x,0,ink,8);
+    block(-81,-45,162,48,'#96502f');
+    block(-85,-46,170,9,'#ffbe63');
+    for (let i=0;i<9;i++) {
+      const x = -81+i*18;
+      block(x,-127,18,49,i%2 ? cream : color,8);
+      oval(c,x+8,-52,8,9,i%3 ? gold : coral);
+      oval(c,x+12,-61,5,3,teal);
+    }
+    block(-84,-131,168,10,color);
+    star(c,0,-20,16,cream);
+  } else if (kind==='orrery' || kind==='moon') {
+    oval(c,0,0,94,36,'#584678');
+    oval(c,0,-6,90,33,'#9983dc');
+    oval(c,0,-6,78,26,'#36679b');
+    c.translate(0,-95+Math.sin(t)*5);
+    if (kind==='moon') {
+      c.beginPath();
+      c.arc(0,0,54,-1.4,1.4,true);
+      c.bezierCurveTo(-40,15,-40,-15,9,-53);
+      c.fillStyle=cream;
+      c.fill();
+      star(c,37,-8,21,gold);
+    } else {
+      oval(c,0,0,26,26,gold);
+      for (let i=0;i<3;i++) {
+        const angle=t*(i+1)*.3+i;
+        c.rotate(1.05);
+        c.beginPath();
+        c.ellipse(0,0,85,40,0,0,TAU);
+        c.lineWidth=3; c.strokeStyle=cream; c.stroke();
+        oval(c,85*Math.cos(angle),40*Math.sin(angle),12,12,[teal,coral,cream][i]);
+      }
+    }
+  } else if (kind==='gate') {
+    for (const [w,color] of [[40,ink],[32,'#6754a7'],[5,gold]]) {
+      c.beginPath(); c.moveTo(-66,0); c.arc(0,-83,66,Math.PI,TAU);
+      c.lineTo(66,0); c.lineWidth=w; c.strokeStyle=color; c.stroke();
+    }
+    for (const x of [-66,66]) block(x-23,-29,46,36,'#493067');
+    for(let i=0;i<6;i++) star(c,Math.sin(i*2)*33,-58+Math.cos(t+i)*40,9,cream);
+    star(c,0,-149,26,gold);
+  } else if (kind==='kite') {
+    for(let i=-1;i<=1;i++) {
+      const x=i*68+Math.sin(t+i)*12, y=-119+Math.abs(i)*35+Math.cos(t+i)*11;
+      line(c,[[0,0],[x*.45,-24],[x,y]],ink,2);
+      poly(c,[[x-29,y],[x,y-32],[x+29,y],[x,y+47]],[teal,coral,gold][i+1]);
+      poly(c,[[x-29,y],[x,y-32],[x,y+47]],cream);
+      star(c,x,y+51,9,coral);
+    }
+  } else if (kind==='sails') {
+    oval(c,0,0,120,54,'#39bcbe');
+    for (const i of [-1,1,0]) {
+      c.save();
+      c.translate(i*68,Math.sin(i+t*2)*5+(i?-41:14));
+      beam(0,0,0,-107);
+      poly(c,[[-45,-11],[45,-11],[31,7],[-31,7]],ink);
+      poly(c,[[5,-100],[38,-18],[5,-18]],cream);
+      poly(c,[[-5,-86],[-5,-18],[-38,-18]],[coral,gold,teal][i+1]);
+      beam(-26,12,26,12,cream,3);
+      c.restore();
+    }
+  } else if (['kiln','kettle','station'].includes(kind)) {
+    for(let i=0;i<5;i++) {
+      const age=(t*.34+i*.2)%1;
+      oval(c,45+age*30,-127-age*87,9+age*16,10+age*10,'#fff9de7a');
+    }
+    block(29,-129,32,95,ink);
+    block(21,-131,48,12,'#c0693d');
+    if(kind==='station') {
+      block(-83,-81,66,78,coral);
+      block(-74,-71,47,41,cream);
+      block(-93,-94,84,16,ink);
+      block(-24,-61,104,60,teal);
+      block(-90,-19,176,15,gold);
+      for (const x of [-55,4,54]) {
+        oval(c,x,0,21,21,ink);
+        oval(c,x,0,14,14,coral);
+        oval(c,x,0,5,5,gold);
+      }
+    } else if(kind==='kiln') {
+      oval(c,0,-56,83,70,'#99482f');
+      block(-83,-62,166,69,'#b55b3b');
+      for(let i=-2;i<=2;i++) block(i*29-13,-81,26,16,'#df8242');
+      block(-40,-56,80,63,ink,17);
+      for(let i=-1;i<=1;i++) oval(c,i*18,-18,13,15+Math.sin(t*4+i)*6,i?coral:gold);
+    } else {
+      oval(c,-58,-56,42,45,ink);
+      oval(c,-58,-56,33,33,'#679664');
+      oval(c,0,-46,73,54,'#bb562c');
+      oval(c,-9,-52,59,42,'#ed8c38');
+      oval(c,-22,-68,17,10,cream);
+      block(-43,-106,86,15,ink);
+      oval(c,0,-110,13,13,gold);
+    }
+  }
+}
+
+function drawCamp(c, t) {
+  const rope = '#573335', light = '#fff4bb';
+  oval(c,0,0,168,85,'#c9854f');
+  oval(c,0,-4,167,84,'#f5c877');
+  oval(c,0,-10,149,67,'#ffda90');
+  for (const side of [-1,1]) {
+    c.save();
+    c.translate(side*89,-32);
+    c.scale(side,1);
+    const red = side===1 ? '#138077' : '#dd4638';
+    const sun = side===1 ? '#42c8a5' : '#ff9949';
+    oval(c,0,4,78,16,'#a5584260');
+    poly(c,[[-72,0],[-7,-124],[34,-112],[80,0],[51,7]],rope);
+    poly(c,[[-64,-3],[-5,-119],[30,-109],[73,-3],[48,2]],red);
+    poly(c,[[-64,-3],[-5,-119],[47,-2]],sun);
+    poly(c,[[-43,-3],[-5,-85],[21,-2]],rope);
+    poly(c,[[-5,-85],[21,-2],[38,-2]],light);
+    line(c,[[-79,9],[-6,-119],[48,3]],light,4);
+    line(c,[[-6,-117],[-6,-163]],rope,4);
+    poly(c,[[-5,-163],[26,-152+Math.sin(t*2)*4],[-5,-140]],red);
+    for(let i=0;i<3;i++) line(c,[[15+i*5,-90+i*10],[31+i*5,-87+i*10]],light,3);
+    c.restore();
+  }
+  const strand=[];
+  for(let i=0;i<=16;i++) {
+    const x=-173+i*21.625,y=-119-39*(x/173)**2;
+    strand.push([x,y]);
+    if(i%16) {
+      oval(c,x,y+7,13,13,'#ffe74a46');
+      oval(c,x,y+7,5,7,i%3?light:'#ff8138');
+    }
+  }
+  line(c,strand,rope,3);
+  for(const x of [-173,173]) {
+    line(c,[[x,1],[x,-164]],rope,6);
+    oval(c,x,-165,7,7,'#ffb934');
+    round(c,x-11,-79,22,34,6);
+    c.fillStyle='#ff8742'; c.fill();
+    round(c,x-7,-75,14,26,5);
+    c.fillStyle=light; c.fill();
+  }
+  oval(c,0,7,52,23,'#d4964c');
+  for(let i=0;i<11;i++) {
+    const x=Math.cos(i*TAU/11)*40, y=6+Math.sin(i*TAU/11)*17;
+    oval(c,x,y,12,9,'#73534a');
+    oval(c,x-2,y-4,10,6,'#a6876a');
+  }
+  for (const side of [-1,1]) line(c,[[side*22,12],[-side*22,-4]],rope,11);
+  for(let i=0;i<3;i++) {
+    const h=50-i*12+Math.sin(t*6+i)*7;
+    c.beginPath(); c.moveTo(-24+i*5,6);
+    c.quadraticCurveTo(-31+i*7,-15,Math.sin(t*3)*7,-h);
+    c.quadraticCurveTo(42-i*10,6,8,10);
+    c.fillStyle=['#ee4621','#ff9b1e','#ffef76'][i]; c.fill();
+  }
+  for(let i=0;i<7;i++){
+    const d=(i/7+t*.45)%1;
+    star(c,Math.sin(i*2+t)*22,-32-d*64,5*(1-d),'#fff791');
+  }
+}
+
 function drawLandmark(c, l, t, motion) {
   const { x, y, kind } = l;
   c.save();
@@ -791,140 +1004,9 @@ function drawLandmark(c, l, t, motion) {
       5,
     );
   };
-  const lantern = (lx, ly) => {
-    line(
-      c,
-      [
-        [lx, ly + 15],
-        [lx, ly - 55],
-        [lx + 17, ly - 55],
-      ],
-      '#8a7861',
-      4,
-    );
-    round(c, lx + 9, ly - 53, 17, 23, 5);
-    c.fillStyle = '#f6d08b';
-    c.fill();
-    oval(c, lx + 17, ly - 41, 25, 26, '#ffe0a426');
-  };
-  oval(c, 4, 16, kind === 'camp' ? 163 : 108, 40, '#4c655127');
+  oval(c, 4, 16, kind === 'camp' ? 163 : 108, 40, '#28473b42');
   if (kind === 'camp') {
-    oval(c, 0, 0, 156, 96, '#d5cba3');
-    oval(c, 0, 0, 133, 76, '#e8d8ad');
-    poly(
-      c,
-      [
-        [-143, -15],
-        [-96, -106],
-        [-31, -16],
-      ],
-      '#e4b579',
-    );
-    poly(
-      c,
-      [
-        [-96, -106],
-        [-49, -37],
-        [-31, -16],
-        [-88, -22],
-      ],
-      '#c89870',
-    );
-    poly(
-      c,
-      [
-        [-116, -16],
-        [-91, -64],
-        [-71, -16],
-      ],
-      '#6b7c6a',
-    );
-    poly(
-      c,
-      [
-        [49, -36],
-        [91, -119],
-        [145, -36],
-      ],
-      '#91ada0',
-    );
-    poly(
-      c,
-      [
-        [91, -119],
-        [144, -36],
-        [101, -36],
-      ],
-      '#76978b',
-    );
-    poly(
-      c,
-      [
-        [79, -36],
-        [94, -77],
-        [111, -36],
-      ],
-      '#596d65',
-    );
-    for (let i = 0; i < 7; i++)
-      oval(
-        c,
-        Math.cos((i / 7) * TAU) * 25,
-        19 + Math.sin((i / 7) * TAU) * 12,
-        9,
-        6,
-        '#9b9e87',
-      );
-    line(
-      c,
-      [
-        [-16, 27],
-        [18, 8],
-      ],
-      '#9e7559',
-      9,
-    );
-    line(
-      c,
-      [
-        [-12, 7],
-        [17, 27],
-      ],
-      '#9e7559',
-      9,
-    );
-    for (let i = 0; i < 3; i++) {
-      const dance = motion ? Math.sin(t * 6 + i * 2) * 3 : 0;
-      poly(
-        c,
-        [
-          [-13 + i * 10, 17],
-          [-6 + i * 10 + dance, -16 - (i % 2) * 10],
-          [4 + i * 8, 18],
-        ],
-        i % 2 ? '#edb367' : '#ef9564',
-      );
-    }
-    line(
-      c,
-      [
-        [-147, -81],
-        [147, -121],
-      ],
-      '#a58f6c',
-      2,
-    );
-    for (let i = 0; i < 11; i++)
-      oval(
-        c,
-        -132 + i * 27,
-        -75 - i * 3.7,
-        4.5,
-        6,
-        i % 2 ? '#f2d2a0' : '#f0d8c0',
-      );
-    lantern(-167, 17);
-    lantern(147, 18);
+    drawCamp(c, t);
   } else if (kind === 'classroom') {
     oval(c, 0, 0, 103, 61, '#d5c797');
     for (let i = 0; i < 7; i++) {
@@ -1011,7 +1093,7 @@ function drawLandmark(c, l, t, motion) {
     c.fillStyle = '#e7daca';
     round(c, -93, -116, 186, 126, 7);
     c.fill();
-    roof(-111, 114, 62, '#aaa0b8');
+    roof(-111, 114, 62, '#7355a1');
     for (const bx of [-61, 0, 61]) {
       c.fillStyle = '#8e7d7c';
       c.fillRect(bx - 21, -99, 42, 99);
@@ -1164,7 +1246,7 @@ function drawLandmark(c, l, t, motion) {
         [28, -70],
         [32, -31],
       ],
-      '#d7a39a',
+      '#f05d4b',
     );
     poly(
       c,
@@ -1174,7 +1256,7 @@ function drawLandmark(c, l, t, motion) {
         [23, -135],
         [26, -102],
       ],
-      '#d7a39a',
+      '#f05d4b',
     );
     c.fillStyle = '#a9bec0';
     c.fillRect(-27, -178, 54, 28);
@@ -1284,7 +1366,7 @@ function drawLandmark(c, l, t, motion) {
   } else if (kind === 'workshop') {
     c.fillStyle = '#c1b598';
     c.fillRect(-80, -110, 160, 121);
-    roof(-110, 103, 68, '#83a292');
+    roof(-110, 103, 68, '#187467');
     c.fillStyle = '#b3a38b';
     c.fillRect(51, -174, 26, 57);
     c.fillStyle = '#827c67';
@@ -1423,8 +1505,12 @@ function drawLandmark(c, l, t, motion) {
         );
       }
     }
+  } else {
+    c.save();
+    drawTrailScene(c,kind,t);
+    c.restore();
   }
-  if (kind !== 'pond') {
+  if (kind !== 'pond' && kind !== 'camp') {
     line(
       c,
       [
@@ -1449,7 +1535,7 @@ function makeTerrain(world) {
   canvas.height = Math.ceil(HEIGHT * scale);
   const c = canvas.getContext('2d');
   c.scale(scale, scale);
-  c.fillStyle = '#b9ca99';
+  c.fillStyle = '#99cb5d';
   c.fillRect(0, 0, WIDTH, HEIGHT);
   for (const region of world.regions) {
     const gradient = c.createRadialGradient(
@@ -1461,12 +1547,27 @@ function makeTerrain(world) {
       2500,
     );
     gradient.addColorStop(0, region.ground);
-    gradient.addColorStop(0.65, region.ground + 'b8');
+    gradient.addColorStop(0.55, region.ground + 'ed');
     gradient.addColorStop(1, region.ground + '00');
     c.fillStyle = gradient;
     c.fillRect(0, 0, WIDTH, HEIGHT);
   }
+  const clearing = c.createRadialGradient(CAMP.x, CAMP.y, 120, CAMP.x, CAMP.y, 780);
+  clearing.addColorStop(0,'#b3db62');
+  clearing.addColorStop(1,'#80ca5800');
+  c.fillStyle = clearing;
+  c.fillRect(CAMP.x-780, CAMP.y-780, 1560, 1560);
   const random = rngFrom(world.seed + '-terrain');
+  // Cache small tufts, leaf shadows and sun flecks with the terrain.
+  for (let i=0; i<13000; i++) {
+    const x=random()*WIDTH, y=random()*HEIGHT;
+    if(i%3) {
+      const shade = i%2 ? '#20493242' : '#ffffad63';
+      poly(c,[[x-8,y-6],[x-1,y],[x,y-11],[x+3,y-1],[x+11,y-7],[x+5,y+3],[x-5,y+3]],shade);
+    } else {
+      oval(c,x,y,random()*90,random()*28,i%2 ? '#fff19e1c':'#184a4a12');
+    }
+  }
   for (let i = 0; i < 5600; i++) {
     const x = random() * WIDTH,
       y = random() * HEIGHT;
@@ -1476,20 +1577,20 @@ function makeTerrain(world) {
       y,
       6 + random() * 35,
       2 + random() * 10,
-      i % 2 ? '#ffffff0c' : '#526c4a08',
+      i % 2 ? '#fffac82e' : '#2a603614',
     );
   }
   // Soft shore, lake, and winding river; reflections animate separately.
   oval(c, 5710, 3350, 1293, 1057, '#ece2bd');
-  oval(c, 5710, 3350, 1260, 1027, '#8dbbbd');
-  oval(c, 5710, 3350, 1210, 977, '#82afb7');
+  oval(c, 5710, 3350, 1260, 1027, '#4ed8ce');
+  oval(c, 5710, 3350, 1210, 977, '#299eb8');
   oval(c, 1270, 710, 350, 210, '#a3bfa0');
-  oval(c, 1270, 710, 331, 194, '#99c1b5');
+  oval(c, 1270, 710, 331, 194, '#37bdba');
   const river = [];
   for (let y = -100; y <= HEIGHT + 100; y += 24) river.push([riverX(y), y]);
-  line(c, river, '#d0d0a6', 164);
-  line(c, river, '#9bc2b9', 134);
-  line(c, river, '#8bb6b2', 98);
+  line(c, river, '#f7d492', 164);
+  line(c, river, '#67e4cc', 134);
+  line(c, river, '#29b5bf', 98);
   line(
     c,
     river.map(([x, y]) => [x - 30, y]),
@@ -1512,7 +1613,7 @@ function makeTerrain(world) {
         [a.x, a.y],
         [b.x, b.y],
       ],
-      '#d6c99f',
+      '#e3ab69',
       75,
     );
     line(
@@ -1521,9 +1622,15 @@ function makeTerrain(world) {
         [a.x, a.y],
         [b.x, b.y],
       ],
-      '#e0d1ab',
+      '#f6d38d',
       57,
     );
+  }
+  for (const {a,b} of world.roads) {
+    for(let i=0;i<dist(a,b)/12;i++){
+      const d=random(), x=lerp(a.x,b.x,d)+random()*44-22, y=lerp(a.y,b.y,d)+random()*44-22;
+      oval(c,x,y,random()*7+2,random()*3+1,i%2?'#975b2f38':'#fff6c580');
+    }
   }
   // Draw a wooden crossing at every trail / river intersection.
   for (const { a, b } of world.roads) {
@@ -1565,6 +1672,10 @@ function makeTerrain(world) {
       );
       c.restore();
     }
+  }
+  for (let i=0;i<1200;i++) {
+    const x=4450+random()*1700, y=2350+random()*1800;
+    if (waterAt(x,y)) line(c,[[x,y],[x+10+random()*26,y]],'#cdfff555',3);
   }
   // A boundary forest hints at a larger world while keeping the playable map finite.
   for (let i = 0; i < 140; i++) {
@@ -1972,8 +2083,11 @@ export function createWorldEngine({
     } else if (companions[follow] && pointers.size === 0) {
       const p = companions[follow],
         easing = reduced() ? 1 : 1 - Math.exp(-dt * 4);
-      camera.x = lerp(camera.x, p.x, easing);
-      camera.y = lerp(camera.y, p.y - 70, easing);
+      // Keep the whole gathering in view while the pets wander around camp.
+      const idleCamp = !active && !navigation && !touring && dist(p,CAMP) < 210;
+      camera.x = lerp(camera.x, idleCamp ? CAMP.x : p.x, easing);
+      const idleY = CAMP.y + (height <= 500 ? 65 : 0);
+      camera.y = lerp(camera.y, idleCamp ? idleY : p.y - 70, easing);
     }
     camera.zoom = lerp(
       camera.zoom,
@@ -2047,6 +2161,7 @@ export function createWorldEngine({
   function badge(title, x, y, color = '#fdf8e9', ink = '#40534b', size = 12) {
     ctx.font = '700 ' + size + 'px ui-rounded, system-ui, sans-serif';
     const w = Math.min(280, ctx.measureText(title).width + 20);
+    while (title.length > 2 && ctx.measureText(title).width > w - 12) title = title.slice(0,-2)+'…';
     round(ctx, x - w / 2, y - 11, w, 22, 9);
     ctx.fillStyle = color;
     ctx.fill();
@@ -2177,7 +2292,17 @@ export function createWorldEngine({
       }
     }
     if (working && /practice|feedback/.test(o.phase || '') && camera.zoom > 0.4) {
-      badge(/feedback/.test(o.phase) ? 'Giving feedback' : 'Trying the skill', p.x, p.y - 137, '#fff3c9e8', '#667452', 11);
+      const label = /feedback/.test(o.phase) ? 'Giving feedback' : 'Trying the skill';
+      const y = p.y - 137;
+      ctx.font = '700 11px ui-rounded, system-ui, sans-serif';
+      const halfWidth = ctx.measureText(label).width / 2 + 10;
+      // Reserve the sprite, chat marker, nameplate and full sway range.
+      // The phase stays visible in the HUD when the map is crowded.
+      const obscuresActor = [...world.npcs, ...Object.values(companions)].some(
+        actor => actor !== p && Math.abs(actor.x - p.x) < halfWidth + 51 &&
+          y > actor.y - 145 && y < actor.y + 53,
+      );
+      if (!obscuresActor) badge(label, p.x, y, '#fff3c9e8', '#667452', 11);
     }
     if (emote) {
       const ey = p.y - 132 - (motion ? Math.sin(time * 4) * 4 : 0);
@@ -2253,15 +2378,22 @@ export function createWorldEngine({
       96,
     );
     ctx.restore();
-    if (camera.zoom > 0.38)
+    if (camera.zoom > 0.38) {
+      const bubbleY = y - 103 + (motion ? Math.sin(elapsed * 2) * 3 : 0);
+      round(ctx,x-19,bubbleY-12,38,24,10);
+      ctx.fillStyle = '#163e36';
+      ctx.fill();
+      poly(ctx,[[x-6,bubbleY+9],[x,bubbleY+18],[x+6,bubbleY+9]],'#163e36');
+      for(const offset of [-8,0,8]) oval(ctx,x+offset,bubbleY,2.4,2.4,'#ffdd87');
       badge(
-        n.title,
+        n.title.split(' the ')[0],
         x,
         y + 21,
         relevant ? '#f6e3b0' : '#f9f3e3dd',
-        '#5c6252',
-        11,
+        '#163e36',
+        14,
       );
+    }
     if (relevant)
       star(
         ctx,
@@ -2417,6 +2549,7 @@ export function createWorldEngine({
     drawables.sort((a, b) => a.y - b.y);
     drawPlayProps(ctx, play.status(), t, motion);
     visibleCount = drawables.length;
+    const protectedActors = [...Object.values(companions), ...world.npcs];
     for (const item of drawables) {
       if (item.layer === 'asset') {
         const sprite = cachedAsset(item),
@@ -2425,8 +2558,10 @@ export function createWorldEngine({
               ? Math.sin(t * 0.8 + item.phase) * 1.3
               : 0;
         const occludesPet =
-          item.kind === 'tree' &&
-          Object.values(companions).some(
+          protectedActors.some(
+            p => Math.abs(p.x - item.x) < 55 && Math.abs(p.y - item.y) < 72,
+          ) || item.kind === 'tree' &&
+          protectedActors.some(
             (p) =>
               Math.abs(p.x - item.x) < 90 * item.scale + 45 &&
               p.y < item.y + 5 &&
@@ -2497,7 +2632,8 @@ export function createWorldEngine({
           i % 3 ? '#f0d9a680' : '#d8bee580',
         );
       }
-    const focus = postcard ? null : hover || selected;
+    const target = postcard ? null : hover || selected;
+    const focus = target?.type === 'npc' ? world.npcs.find(n => n.id === target.id) : target;
     if (focus && focus.x != null) {
       const fx = focus.drawX ?? focus.x,
         fy = focus.drawY ?? focus.y;
@@ -2509,8 +2645,12 @@ export function createWorldEngine({
     }
     if (camera.zoom < 0.35)
       for (const r of world.regions) {
-        const size = 18 / camera.zoom;
-        text(ctx, r.title, r.x, r.y - 200, size, '#3c514cc9', 800);
+        const size = clamp(width/34,10,17);
+        ctx.save();
+        ctx.translate(r.x,r.y-200);
+        ctx.scale(1/camera.zoom,1/camera.zoom);
+        badge(r.title,0,0,'#143d35ef','#fff8db',size);
+        ctx.restore();
       }
     ctx.restore();
     drawAtmosphere(motion);
@@ -2551,8 +2691,8 @@ export function createWorldEngine({
       ctx.restore();
     } else if (time === 'sunset') {
       const g = ctx.createLinearGradient(0, 0, width, height);
-      g.addColorStop(0, '#edbc8c22');
-      g.addColorStop(1, '#b695b02a');
+      g.addColorStop(0, '#ffc84913');
+      g.addColorStop(1, '#fc6b4615');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, width, height);
     }
@@ -2688,6 +2828,7 @@ export function createWorldEngine({
     );
     ctx.restore();
     ctx.restore();
+    if (settings.overlayHUD) return;
     ctx.save();
     ctx.textAlign = 'left';
     ctx.font = '600 10px system-ui, sans-serif';
@@ -2724,11 +2865,11 @@ export function createWorldEngine({
         near.push({ ...r, radius: 20 });
     for (const n of [...world.npcs, ...world.enemies])
       if (
-        Math.abs(point.x - (n.drawX ?? n.x)) < 37 &&
-        point.y > (n.drawY ?? n.y) - (n.type === 'npc' ? 96 : 54) &&
-        point.y < (n.drawY ?? n.y) + 22
+        Math.abs(point.x - (n.drawX ?? n.x)) < Math.max(37, Math.min(66, 22 / camera.zoom)) &&
+        point.y > (n.drawY ?? n.y) - (n.type === 'npc' ? 126 : 54) &&
+        point.y < (n.drawY ?? n.y) + 34
       )
-        near.push({ ...n, radius: 45 });
+        near.push({ ...n, x: n.drawX ?? n.x, y: n.drawY ?? n.y, radius: 45 });
     for (const l of world.landmarks)
       if (
         Math.abs(point.x - l.x) < l.radius &&
@@ -2741,8 +2882,8 @@ export function createWorldEngine({
         (a, b) =>
           (a.type === 'resource' ? -100 : 0) -
           (b.type === 'resource' ? -100 : 0) +
-          dist(point, a) -
-          dist(point, b),
+          dist(point, a) - dist(point, b) +
+          (b.type === 'npc' ? 45 : 0) - (a.type === 'npc' ? 45 : 0),
       )[0] || null
     );
   }
@@ -2962,11 +3103,16 @@ export function createWorldEngine({
     }
     raf = requestAnimationFrame(frame);
   }
+  let firstMeasure = true;
   function measure() {
     if (!canvas) return;
     const box = canvas.getBoundingClientRect();
     width = Math.max(1, box.width || canvas.clientWidth || 800);
     height = Math.max(1, box.height || canvas.clientHeight || 540);
+    if (firstMeasure && lastZoom === 1 && settings.overlayHUD) {
+      camera.zoom = camera.targetZoom = clamp(Math.min(width/550,height/480), .54, 1);
+      firstMeasure = false;
+    }
     ratio = clamp(globalThis.devicePixelRatio || 1, 1, 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
@@ -3092,8 +3238,8 @@ export function createWorldEngine({
     else if (type === 'home') {
       followOverride = 'free';
       camera.x = CAMP.x;
-      camera.y = CAMP.y - 45;
-      camera.targetZoom = Math.min(0.9, Math.max(0.55, width / 900));
+      camera.y = CAMP.y + (height <= 500 ? 65 : 0);
+      camera.targetZoom = clamp(Math.min(width/550,height/480), .54, 1);
     } else if (type === 'fit') {
       followOverride = 'free';
       camera.x = WIDTH / 2;
@@ -3146,6 +3292,7 @@ export function createWorldEngine({
         followOverride = 'free';
         camera.x = region.x;
         camera.y = region.y;
+        camera.targetZoom = Math.max(.55,camera.targetZoom);
       }
     } else if (type === 'inspect') {
       const target = [
@@ -3156,6 +3303,7 @@ export function createWorldEngine({
       ].find((item) => item.id === payload.id);
       if (target) {
         moveCameraTo(target);
+        camera.targetZoom = Math.max(.7,camera.targetZoom);
         inspect(target);
       }
     }

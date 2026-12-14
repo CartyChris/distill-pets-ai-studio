@@ -16,6 +16,24 @@ await page.evaluate(async()=>{
   document.querySelector('#root').innerHTML=adventure.view();adventure.mount();
   document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button)return;if(button.dataset.action==='close')document.querySelector('dialog').close();else await adventure.action(button.dataset.action,button.dataset);});
 });
+// At spawn Nova's practice label crosses Fern. Milo has room to show feedback.
+const labels = await page.evaluate(async () => {
+  const {createWorldEngine}=await import('/src/world-engine.js');
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d'), drawn=[];
+  const fillText=ctx.fillText.bind(ctx);
+  ctx.fillText=(label,...args)=>{ drawn.push(label); fillText(label,...args); };
+  const run={status:'running',phase:'practice',speakingAgent:'nova'};
+  const engine=createWorldEngine({getState:()=>({motion:'reduced'}),getOuting:()=>run});
+  engine.mount(canvas);
+  run.phase='feedback';
+  run.speakingAgent='milo';
+  engine.command('pause');
+  engine.destroy();
+  return drawn;
+});
+assert.ok(labels.includes('Giving feedback'),'unobstructed feedback should be shown');
+assert.ok(!labels.includes('Trying the skill'),'practice badge must clear Fern at camp');
 await page.locator('[data-action="world-tab"][data-tab="mission"]').last().click();
 assert.equal(await page.locator('#world-practice').isChecked(),false,'practice is visibly opt-in');
 await page.locator('#world-practice').check();await page.locator('#world-practice-rounds').selectOption('3');await page.locator('#world-dialogue').uncheck();

@@ -3,6 +3,22 @@
 Open **Open World → Play**. There is also an **Open the play corner** shortcut in
 Pets. All of these activities run locally, without an API key or model call.
 
+## Meet the locals
+
+Tap a character or open **Meet characters**. Choose Pip, Sage, Tinker, Poco,
+Fern, Moss or Lumi. Each has a different offline lesson, a field exercise with
+two answers and a shortcut into the studio. Keyboard users can choose the same
+characters by name. The **Wilds** view also has a character directory.
+
+**Chat with AI** lets a connected pet model play the character. Sending shares
+your question and up to four previous complete exchanges for that character,
+pet and model. The workspace keeps the last six exchanges per character.
+Download the trail dialogue as text or export completed AI exchanges as JSONL
+for [Memory banks](memory-grove.md). Closing an active conversation stops its
+stream. A provider may still bill a request already submitted.
+
+<img src="images/pip-field-exercise.png" width="300" alt="Pip responds to a field exercise about testing a garden timer.">
+
 ## Give the duo a break
 
 Choose a pocket picnic, dance, bubbles, story, high five or cloud watching. Both
@@ -19,7 +35,9 @@ Scenic controls do not pause, cancel, approve or alter a model request.
 
 ## A passport for small discoveries
 
-Choose one of four walks: meadow, archive, coast or workshop. Each offers three
+Choose one of eight walks. The original meadow, archive, coast and workshop
+trails are joined by the blossom loop, midnight mysteries, sea glass trail and
+copper line. Each offers three
 landmarks. **Walk to…** sends the companions to the next stop; a stamp is added
 when the lead companion reaches it. **Look** and **Inspect** do not award stamps.
 Repeated arrivals do not duplicate a visit. The passport stays with the workspace

@@ -909,3 +909,204 @@ html:has([popover='manual']) .world-panel {
   .world-walk-route > span { animation:none; }
   .world-place-group > summary::before { transition:none; }
 }
+
+/* Keep the center clear for companions and direct map interaction. */
+.adventure {
+  --forest: #163e36;
+  --vellum: #fffae9;
+  --lift: 0 3px 0 #25362e35, 0 5px 14px #173a3024;
+}
+.adventure .world-brand {
+  filter: none;
+  color: var(--vellum);
+  background: var(--forest);
+  padding: 7px 14px 7px 8px;
+  border-radius: 18px;
+  box-shadow: var(--lift);
+}
+.world-brand .world-eyebrow { display: none; }
+.adventure .world-brand h1 {
+  font: bold 26px/1 Georgia, serif;
+  letter-spacing: -.035em;
+  margin: 0;
+  white-space: nowrap;
+}
+.adventure .world-mark {
+  width: 35px;
+  height: 35px;
+  border: none;
+  font-size: 25px;
+  color: var(--forest);
+  background: #ffcc62;
+  border-radius: 12px;
+  transform: rotate(-7deg);
+}
+.adventure .world-location {
+  top: max(77px, calc(env(safe-area-inset-top) + 57px));
+  left: 24px;
+  padding: 6px 12px;
+  background: var(--vellum);
+  box-shadow: var(--lift);
+  color: var(--forest);
+  font-weight: 650;
+}
+.world-location > i { background: #269457; }
+.world-mode { color: #835030; }
+.adventure .world-quest {
+  top: max(118px, calc(env(safe-area-inset-top) + 98px));
+  width: min(286px, calc(100% - 78px));
+  padding: 12px;
+  border-radius: 17px;
+}
+.world-quest > .world-eyebrow,
+.world-quest-actions [data-tab],
+.adventure:not([data-active="true"]) .world-quest > :is(b, span) { display: none; }
+.adventure:not([data-active="true"]) .world-quest {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  backdrop-filter: none;
+}
+.world-quest b { margin-top: 0; font-size: 15px; }
+.world-quest > span:last-of-type { color: #345246; font-size: 12px; margin-bottom: 9px; }
+.world-quest-actions { margin: 0; }
+.world-quest-actions button {
+  flex: 0 1 auto;
+  color: var(--vellum);
+  background: var(--forest);
+  border: 0;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 15px;
+  padding: 6px 12px;
+  box-shadow: var(--lift);
+}
+.world-quest-actions [data-action="world-open-places"] {
+  background: #ffcd67;
+  color: #433021;
+}
+.world-quest-actions button:hover { background: #275c4c; color: white; }
+.adventure .world-camera-tools {
+  top: max(89px, calc(env(safe-area-inset-top) + 64px));
+  gap: 3px;
+  padding: 3px;
+  background: #153b34eb;
+  box-shadow: var(--lift);
+  border-radius: 20px;
+}
+.world-camera-tools .world-icon {
+  background: transparent;
+  color: var(--vellum);
+  box-shadow: none;
+  border: 0;
+  border-radius: 16px;
+}
+.world-camera-tools .world-icon:hover { background: #327561; }
+.world-top-actions .world-icon, .world-tabs, .world-companion, .world-legend {
+  background: var(--vellum);
+  box-shadow: var(--lift);
+  border: 0;
+  color: var(--forest);
+}
+.world-companion[aria-pressed="true"] {
+  background: #ffdf8e;
+  border-color: var(--forest);
+}
+.world-tabs button {
+  align-items: center;
+  justify-content: center;
+  color: var(--forest);
+}
+.world-tabs button:is(:hover,[aria-pressed="true"]) {
+  background: var(--forest);
+  color: var(--vellum);
+}
+.world-tabs small { font-size: 11px; font-weight: 650; }
+.world-panel { border-radius: 19px; }
+.world-panel h2 { font: bold 24px/1.1 Georgia, serif; letter-spacing: -.025em; }
+.world-place-group > summary, .world-place h4, .world-place-actions button { font-size: 13px; }
+.world-place p { font-size: 12px; }
+.world-place-symbol { background: var(--forest); color: #ffdc88; }
+.world-place-actions button { min-width: 70px; }
+@media (max-width: 900px) {
+  .world-legend { display: none; }
+  .world-bottom { justify-content: center; }
+}
+@media (max-width: 760px) {
+  .adventure .world-brand { padding: 8px 11px; gap: 6px; border-radius: 15px; }
+  .adventure .world-brand h1 { font-size: clamp(17px,5.25vw,22px); }
+  .adventure .world-mark { width: 28px; height: 28px; font-size: 20px; }
+  .adventure .world-location {
+    top: max(64px, calc(env(safe-area-inset-top) + 52px));
+    left: 12px;
+    font-size: 11px;
+  }
+  .adventure .world-quest {
+    top: max(101px, calc(env(safe-area-inset-top) + 89px));
+    left: 12px;
+  }
+  .world-quest-actions button { font-size: 11px; padding: 6px 9px; }
+  .world-quest b { font-size: 13px; -webkit-line-clamp: 1; }
+  .adventure .world-camera-tools {
+    top: max(70px, calc(env(safe-area-inset-top) + 58px));
+    gap: 0;
+    background: none;
+    padding: 0;
+    box-shadow: none;
+    grid-template-rows: repeat(3,44px) 1fr repeat(3,44px);
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  .world-camera-tools .world-icon { pointer-events: auto; background: var(--forest); border-radius: 0; }
+  .world-camera-tools .world-icon:nth-child(4) { grid-row: 5; }
+  .world-camera-tools .world-icon:nth-child(5) { grid-row: 6; }
+  .world-camera-tools .world-icon:nth-child(6) { grid-row: 7; }
+  .world-camera-tools .world-icon:is(:first-child,:nth-child(4)) { border-radius: 17px 17px 0 0; }
+  .world-camera-tools .world-icon:nth-child(3n) { border-radius: 0 0 17px 17px; }
+  .world-companion {
+    min-width: 0 !important;
+    width: auto;
+    padding: 3px 11px;
+    gap: 4px;
+  }
+  .world-companion[aria-pressed="true"] { padding: 1px 9px; }
+  .world-companion b { max-width: min(16vw,76px); font-size: 12px; }
+  .world-tabs small { font-size: clamp(8px,2.45vw,11px); }
+  .world-tabs button { padding-inline: 0; }
+  .adventure .world-walk-route { max-width: calc(100% - 80px); }
+  .adventure.is-panel-open .world-camera-tools { visibility: hidden; }
+}
+@media (max-height: 640px) {
+  .adventure .world-quest > :is(b,span) { display:none; }
+  .adventure .world-quest { padding:0; background:none; border:0; backdrop-filter:none; box-shadow:none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .adventure .world-quest { top: 66px; left: 12px; width: 132px; }
+  .world-quest-actions { display: grid; }
+  .adventure .world-camera-tools {
+    top: 65px;
+    bottom: auto;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    grid-template: repeat(3,44px) / repeat(2,44px);
+    background: var(--forest);
+    gap: 0;
+  }
+  .world-camera-tools .world-icon:nth-child(n+4) { grid-row: auto; }
+  .world-camera-tools .world-icon { background: transparent; }
+  .adventure .world-bottom { width: min(100% - 12px, 460px); right: 6px; bottom: 6px; }
+  .adventure .world-tabs button { min-width: 44px; padding: 3px 0; }
+  .adventure .world-tabs { width: 100%; justify-content: space-between; }
+  .adventure .world-walk-route { bottom: 78px; max-width: 170px; }
+  .adventure .world-play-status { top: 65px; max-width: 170px; }
+  .adventure.is-panel-open .world-camera-tools { visibility: hidden; }
+}
+.adventure .world-footnote {
+  color: var(--forest);
+  background: var(--vellum);
+  border-radius: 6px;
+  opacity: 1;
+  padding: 1px 6px;
+  font-size: 10px;
+}

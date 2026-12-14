@@ -1,0 +1,6 @@
+# Install the PyTorch CPU/CUDA wheel for your hardware first when needed.
+torch>=2.6,<3
+transformers==4.56.2
+peft==0.17.1
+accelerate==1.10.1
+safetensors==0.6.2

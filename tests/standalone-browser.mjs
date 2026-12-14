@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { unzipSync, strFromU8 } from 'fflate';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -65,6 +66,28 @@ try {
     silhouettes.add(await canvas.evaluate(element => element.toDataURL()));
   }
   assert.equal(silhouettes.size, 3);
+
+  await gotoView(page, 'Memory banks');
+  await page.locator('[data-action="bank-starter"]').click();
+  await page.locator('[data-action="bank-kits-tab"]').click();
+  for (const [kind, main] of [['text','bridge.py'], ['image','diffusion.py']]) {
+    const [kit] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('[data-action="bank-'+kind+'-kit"]').click(),
+    ]);
+    const entries = unzipSync(await readFile(await kit.path()));
+    assert.match(strFromU8(entries['examples.jsonl']), /pollination/);
+    assert.match(strFromU8(entries['README.md']), /Distill Pets/);
+    assert.equal(strFromU8(entries[main]), await readFile((kind==='text'?'bridge/':'diffusion/')+main,'utf8'));
+  }
+  await gotoView(page, 'Open World');
+  await page.getByRole('button', {name:/Meet characters/}).click();
+  await page.getByRole('button', {name:'Talk to Pip the Reviewer',exact:true}).click();
+  await page.locator('[data-npc-command="topic"]').click();
+  await page.getByRole('button', {name:'Give me a field exercise'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#modal').waitFor({state:'hidden'});
+  await page.locator('[data-action="world-exit"]').click();
 
   await gotoView(page, 'Settings');
   const [backup] = await Promise.all([

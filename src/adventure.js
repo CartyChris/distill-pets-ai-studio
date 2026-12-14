@@ -1,6 +1,7 @@
 import { createWorldEngine, WORLD_BIOMES } from './world-engine.js';
 import { cleanPlaybook, PLAY_ACTIVITIES, FIELD_TRAILS, recordMoment, trailProgress, postcardCrop } from './playbook.js';
 import { playPanel } from './play-panel.js';
+import { NPC_OUTING_PLANS } from './npc-dialogue.js';
 import './adventure.css';
 import './world-play.css';
 
@@ -180,11 +181,11 @@ export function createAdventure(d) {
     if (!places.length) return '<p class="world-help" role="status">No places match. Try a different name or kind of place.</p>';
     return Object.entries(BIOMES).map(([biome, title]) => {
       const group = places.filter(p => p.biome === biome);
-      return group.length ? `<details class="world-place-group" ${query || biome === state().biome ? 'open' : ''}><summary>${h(title)}<span>${group.length} places</span></summary>${group.map(p => `<article class="world-place"><div><span class="world-place-symbol" aria-hidden="true">${p.type === 'npc' ? '☏' : p.type === 'enemy' ? '☁' : WORLD_BIOMES[p.biome].symbol}</span><h4>${h(p.title)}</h4>${state().visited.includes(p.id) ? '<small>Inspected</small>' : ''}</div><p>${h(p.description)}</p><div class="world-place-actions">${btn('world-place-look', 'Look', '', `data-place="${p.id}" aria-label="Look at ${h(p.title)}"`)}${btn('world-place-walk', 'Walk together', '', `data-place="${p.id}" aria-label="Walk to ${h(p.title)}"`)}${btn('world-place-inspect', 'Inspect', '', `data-place="${p.id}" aria-label="Inspect ${h(p.title)}"`)}</div></article>`).join('')}</details>` : '';
+      return group.length ? `<details class="world-place-group" ${query || placeFilter === 'npc' || biome === state().biome ? 'open' : ''}><summary>${h(title)}<span>${group.length} places</span></summary>${group.map(p => `<article class="world-place"><div><span class="world-place-symbol" aria-hidden="true">${p.type === 'npc' ? '☏' : p.type === 'enemy' ? '☁' : WORLD_BIOMES[p.biome].symbol}</span><h4>${h(p.title)}</h4>${state().visited.includes(p.id) ? '<small>Inspected</small>' : ''}</div><p>${h(p.description)}</p><div class="world-place-actions">${btn('world-place-look', 'Look', '', `data-place="${p.id}" aria-label="Look at ${h(p.title)}"`)}${btn('world-place-walk', 'Walk together', '', `data-place="${p.id}" aria-label="Walk to ${h(p.title)}"`)}${btn('world-place-inspect', p.type === 'npc' && d.openNPC ? 'Talk' : 'Inspect', '', `data-place="${p.id}" aria-label="${p.type === 'npc' && d.openNPC ? 'Talk to' : 'Inspect'} ${h(p.title)}"`)}</div></article>`).join('')}</details>` : '';
     }).join('');
   }
   function places() {
-    return `<section class="world-directory" aria-labelledby="world-directory-title"><h3 id="world-directory-title" class="world-section-title">Your field atlas</h3><p class="world-help">Look around, visit together, or inspect a place. These scenic actions use no model calls.</p><label for="world-place-search">Find a place or a little lesson</label><input type="search" id="world-place-search" maxlength="80" value="${h(placeSearch)}" placeholder="Try flowers, sources, or a workshop…"><label for="world-place-filter">Show</label><select id="world-place-filter">${Object.entries({landmark:'Landmarks & teaching stops',npc:'Workflow characters',enemy:'Mischievous scenic creatures',all:'All places & characters'}).map(([id, title]) => `<option value="${id}" ${placeFilter === id ? 'selected' : ''}>${title}</option>`).join('')}</select><div id="world-place-list">${placeCards()}</div></section>`;
+    return `<section class="world-directory" aria-labelledby="world-directory-title"><h3 id="world-directory-title" class="world-section-title">Your field atlas</h3><p class="world-help">Look around, walk together, or talk with a Wilds character.</p><label for="world-place-search">Find a place or a little lesson</label><input type="search" id="world-place-search" maxlength="80" value="${h(placeSearch)}" placeholder="Try flowers, sources, or a workshop…"><label for="world-place-filter">Show</label><select id="world-place-filter">${Object.entries({landmark:'Landmarks & teaching stops',npc:'Wilds characters',enemy:'Mischievous scenic creatures',all:'All places & characters'}).map(([id, title]) => `<option value="${id}" ${placeFilter === id ? 'selected' : ''}>${title}</option>`).join('')}</select><div id="world-place-list">${placeCards()}</div></section>`;
   }
   function reveal(element) {
     cancelReveal();
@@ -203,11 +204,11 @@ export function createAdventure(d) {
   }
   function view() {
     return `<section id="adventure-root" class="adventure" aria-label="The Living Wilds open world">
-      <canvas id="world-canvas" tabindex="0" aria-label="Adventure world. Drag to pan, pinch or scroll to zoom. Arrow keys move the camera."></canvas>
+      <canvas id="world-canvas" tabindex="0" aria-label="Adventure world. Drag to pan, pinch or scroll to zoom. Arrow keys move the camera. Use Meet characters for a keyboard-accessible list."></canvas>
       <header class="world-top"><div class="world-brand"><span class="world-mark">✿</span><div><span class="world-eyebrow">DISTILL PETS · AN OPEN-WORLD ADVENTURE</span><h1>The Living Wilds<span>✧</span></h1></div></div><div class="world-top-actions">${btn('views', icon('workspace'), 'world-icon', 'aria-label="All views" title="All views"')}${btn('world-fullscreen', '⛶', 'world-icon', 'aria-label="Toggle full screen" title="Full screen"')}${btn('world-exit', '↩', 'world-icon', 'aria-label="Return to Wilds" title="Return to the original Wilds"')}</div></header>
       <div class="world-location"><i></i><span data-world-location>${BIOMES[state().biome]}</span><span class="world-mode" data-world-mode></span></div>
       <div class="world-error" data-world-error role="alert" hidden></div>
-      <aside class="world-quest"><span class="world-eyebrow">YOUR LITTLE EXPEDITION</span><b data-world-quest>A whole world of little “aha!” moments.</b><span data-world-status>Companions are enjoying a little idle wandering.</span><div class="world-quest-actions">${btn('world-tab', '⚑ Send on an outing', '', 'data-tab="mission"')}${btn('world-tab', '➤ Guide the team', '', 'data-tab="steer"')}${btn('world-open-places', '♧ Field atlas')}</div></aside>
+      <aside class="world-quest"><span class="world-eyebrow">YOUR LITTLE EXPEDITION</span><b data-world-quest>A whole world of little “aha!” moments.</b><span data-world-status>Companions are enjoying a little idle wandering.</span><div class="world-quest-actions">${btn('world-tab', '⚑ Send on an outing', '', 'data-tab="mission"')}${btn('world-tab', '➤ Guide the team', '', 'data-tab="steer"')}${btn('world-open-places', '♧ Field atlas')}${btn('world-meet', '☏ Meet characters')}</div></aside>
       <div class="world-camera-tools">${btn('world-zoom-in', '+', 'world-icon', 'aria-label="Zoom in"')}${btn('world-zoom-out', '−', 'world-icon', 'aria-label="Zoom out"')}${btn('world-home', '⌂', 'world-icon', 'aria-label="Return camera to camp"')}${btn('world-fit', '▧', 'world-icon', 'aria-label="View whole map"')}${btn('world-tour', '⌕', 'world-icon', 'aria-label="Tour the world"')}${btn('world-pause', 'Ⅱ', 'world-icon', 'aria-label="Pause scenery" data-world-pause')}</div>
       <div class="world-walk-route" data-world-walk hidden><span aria-hidden="true">⌁</span><div><b></b><small></small></div>${btn('world-resume-walk', 'Continue', '', 'aria-label="Continue the scenic adventure"')}</div>
       <div class="world-play-status" data-world-activity hidden><span class="play-status-flower" aria-hidden="true">✿</span><div><b></b><small></small></div>${btn('world-stop-play', '×', '', 'aria-label="Finish play break"')}</div>
@@ -226,8 +227,8 @@ export function createAdventure(d) {
           ),
         )
         .join('')}</nav></div>
-      <aside id="world-panel" class="world-panel" aria-label="Adventure inspector" ${state().panelOpen ? '' : 'hidden'}><header><div><span class="world-eyebrow">A WINDOW INTO THE WORK</span><h2 id="world-panel-title"></h2></div>${btn('world-close-panel', '×', 'world-icon', 'aria-label="Close world panel"')}</header><div id="world-panel-body"></div></aside>
-      <div class="world-footnote">A living illustration of your team’s work. AI runs when you launch an outing.</div>
+      <aside id="world-panel" class="world-panel" aria-label="Adventure inspector" ${state().panelOpen ? '' : 'hidden'}><header><div><span class="world-eyebrow">A WINDOW INTO THE WORK</span><h2 id="world-panel-title" tabindex="-1"></h2></div>${btn('world-close-panel', '×', 'world-icon', 'aria-label="Close world panel"')}</header><div id="world-panel-body"></div></aside>
+      <div class="world-footnote">AI runs when you launch an outing or send an AI message.</div>
       <section class="world-photo-controls" data-world-photo-controls aria-label="Postcard camera" hidden>
         <div class="world-photo-frame" aria-hidden="true"><span>A LITTLE MOMENT IN THE WILDS</span></div>
         <div class="world-photo-top">${btn('world-photo-close','↩ Back to the Wilds')}${btn('world-photo-frame','Frame the duo')}${btn('world-photo-pose','✦ Say berries!')}</div>
@@ -309,6 +310,7 @@ export function createAdventure(d) {
     const a = state(),
       r = outing(),
       run = currentRun();
+    root.dataset.active = String(!!r);
     root.querySelector('[data-world-quest]').textContent =
       r?.skill ||
       r?.prompt?.slice(0, 130) ||
@@ -443,11 +445,34 @@ export function createAdventure(d) {
       state().visited = state().visited.slice(-200);
       d.save();
     }
+    if (item.type === 'npc' && d.openNPC) {
+      d.openNPC(item.id, { preferredAgent: outing()?.agent || state().agent, onAction: npcAction });
+      refresh();
+      return;
+    }
     const real = item.type === 'resource';
     d.openModal(
       `<span class="eyebrow">${real ? 'Returned work' : 'A LITTLE WORLD DISCOVERY'}</span><h2 id="modal-title">${h(item.title || 'A curious discovery')}</h2><p>${h(item.description || 'A little landmark on the team’s journey.')}</p>${item.actor ? `<div class="row">${mascot(item.actor, true, true)}<b>${h(d.getDB().agents[item.actor]?.name || item.actor)}</b></div>` : ''}<p class="help">${real ? 'Inspect this item against the actual outing output.' : 'Scenery is a playful illustration. Its presence does not prove a model learned a fact or completed an action.'}</p><div class="row">${['landmark','npc','enemy'].includes(item.type) ? btn('world-place-walk', '⌁ Walk here together', '', `data-place="${h(item.id)}"`) : ''}${item.type === 'pet' ? `${btn('world-emote', '♡ A little affection', '', `data-agent="${item.actor || 'milo'}" data-kind="love"`)}${btn('world-emote', '✦ High five', '', `data-agent="${item.actor || 'milo'}" data-kind="cheer"`)}` : ''}${item.type === 'enemy' ? btn('world-befriend', '✿ Befriend this little creature', '', `data-place="${h(item.id)}"`) : ''}</div><div class="world-model-invite"><b>A question for your models</b><p class="help">These buttons send your explicit question to the team. During live work it is queued; while idle it starts a guided model call.</p><div class="row">${btn('world-ask-object', 'Ask the teacher for an analogy', 'blue')}${btn('world-ask-student', 'Ask the student to explain')}</div></div><div class="row">${btn('close', 'Keep exploring')}</div>`,
     );
     refresh();
+  }
+  function npcAction(id) {
+    if (id === 'review') return d.setPage('lab');
+    if (id === 'chips') return d.setPage('lessons');
+    const a = state();
+    const plan = NPC_OUTING_PLANS[id];
+    if (plan) {
+      a.kind = plan.kind;
+      a.goal ||= plan.goal;
+      if (plan.skill) a.skill ||= plan.skill;
+      if (id === 'practice') a.practice = true;
+    }
+    a.panel = id === 'results' ? 'results' : 'mission';
+    a.panelOpen = true;
+    renderPanel(true);
+    refresh();
+    d.save();
+    document.getElementById(id === 'results' ? 'world-panel-title' : 'world-goal')?.focus();
   }
   async function action(name, data = {}) {
     data = data.dataset || data;
@@ -495,7 +520,11 @@ export function createAdventure(d) {
       renderPanel();
       d.save();
     } else if (name === 'world-exit') d.setPage('wilds');
-    else if (name === 'world-open-places') {
+    else if (name === 'world-open-places' || name === 'world-meet') {
+      if (name === 'world-meet') {
+        placeSearch = '';
+        placeFilter = 'npc';
+      }
       a.panel = 'world'; a.panelOpen = true; renderPanel(true); refresh(); d.save();
       document.getElementById('world-place-search')?.focus({preventScroll:true});
       document.querySelector('.world-directory')?.scrollIntoView({block:'nearest',behavior:reduced()?'instant':'smooth'});

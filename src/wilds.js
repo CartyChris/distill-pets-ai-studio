@@ -1,3 +1,5 @@
+import { NPC_CHARACTERS, NPC_OUTING_PLANS } from './npc-dialogue.js';
+
 const AGENTS = ['milo', 'nova'];
 const KINDS = ['research', 'code', 'task', 'teach'];
 const STATUSES = ['queued', 'running', 'complete', 'failed', 'stopped'];
@@ -226,6 +228,7 @@ export function createWilds(d) {
   let animationNode = null;
   let reaction = null;
   let focusStop = null;
+  let characterDirectoryOpen = false;
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const statusText = r => !r ? 'Ready to explore' : ({ queued: 'Packing the backpack', running: r.kind === 'teach' ? 'A lesson on the trail' : 'Out gathering', complete: 'Back with something useful', failed: 'A bump on the trail', stopped: 'Taking a pause' })[r.status];
   const resourceName = r => r.kind === 'source' ? 'Source' : r.kind === 'file' ? 'Project file' : r.kind === 'demonstration' ? 'Teacher demonstration' : 'Answer';
@@ -248,7 +251,39 @@ export function createWilds(d) {
     const biomeID = r?.biome || state().biome;
     const biome = BIOMES[biomeID];
     const stopAttributes = i => `data-stop="${i}" data-biome="${biomeID}" data-id="${e(r?.id || '')}"`;
-    return `<div class="wilds-scene ${db.room === 'night' ? 'night' : ''}" data-wilds-scene data-biome="${biomeID}" data-zone="${zone}" data-expedition="${e(r?.id || '')}" style="background:${db.room === 'night' ? 'linear-gradient(#263c56 0%,#435672 43%,#506453 44%,#677552 100%)' : `linear-gradient(${biome.sky} 0%,${biome.sky} 43%,${biome.earth} 44%,${biome.earth} 100%)`}" aria-label="Illustrated expedition trail. ${e(statusText(r))}."><svg class="wilds-scenery" viewBox="0 0 640 338" preserveAspectRatio="none" aria-hidden="true"><path d="M416 151 480 42 540 144 574 100 640 176V205H409Z" fill="#a4b5c5"/><path d="m462 72 18-30 22 37-20-8-11 5Z" fill="#fff7"/><path d="M0 178Q125 102 243 163T490 171T640 157V338H0Z" fill="#c1d7ac"/><path d="M0 229Q135 169 243 219T468 204T640 238V338H0Z" fill="#d9e5be"/><path d="M91 294Q191 221 170 206Q150 187 203 194Q258 215 334 169Q371 142 404 196Q440 248 516 230" fill="none" stroke="#efdfba" stroke-width="26" stroke-linecap="round"/><path d="M91 294Q191 221 170 206Q150 187 203 194Q258 215 334 169Q371 142 404 196Q440 248 516 230" fill="none" stroke="#cab99a" stroke-width="2" stroke-dasharray="5 8"/><g fill="#839e6f"><ellipse cx="51" cy="202" rx="25" ry="19"/><ellipse cx="601" cy="238" rx="24" ry="18"/><ellipse cx="294" cy="259" rx="15" ry="13"/></g><g fill="#78906b"><rect x="48" y="205" width="7" height="24" rx="3"/><rect x="598" y="241" width="6" height="22" rx="3"/></g><g fill="#d8a859"><path d="M296 119h65v54h-65Z"/><path d="m287 120 42-30 42 30Z" fill="#8f9dab"/><path d="M322 142h15v31h-15Z" fill="#97733d"/><rect x="303" y="131" width="10" height="12" rx="2" fill="#f8e8af"/><rect x="345" y="131" width="10" height="12" rx="2" fill="#f8e8af"/></g><g fill="#efc572"><circle cx="150" cy="267" r="4"/><circle cx="223" cy="280" r="3"/><circle cx="557" cy="283" r="4"/><circle cx="371" cy="287" r="3"/></g><g fill="#edc3bb"><circle cx="158" cy="248" r="4"/><circle cx="560" cy="269" r="3"/><circle cx="382" cy="281" r="3"/></g>${scenicDetails(biomeID)}</svg><span class="wilds-cloud"></span><span class="wilds-cloud second"></span>${[['meadow','Idea meadow'],['library','Source library'],['mountain','Maker mountain']].map(([id,label]) => btn('wilds-zone', label, 'wilds-zone', `data-zone="${id}" aria-label="Inspect ${label}"`)).join('')}${biome.objects.map((object,i) => btn('wilds-stop', biome.symbols[i], 'wilds-object', `${stopAttributes(i)} aria-label="Inspect ${e(object.toLowerCase())}"`)).join('')}<span class="wilds-home">⌂ ${e(biome.title)}</span>${AGENTS.map(id => `<button class="wilds-walker" data-action="wilds-pet" data-agent="${id}" data-wilds-walker="${id}" aria-label="Check in with ${e(name(id))}"><span class="wilds-backpack"></span>${d.mascot(id)}<span class="wilds-pet-label">${e(name(id))}${r?.student === id ? ' · apprentice' : ''}</span></button>`).join('')}<span class="wilds-particle" data-wilds-particle aria-hidden="true"></span></div><p class="wilds-scene-caption">${r?.status === 'running' ? `${e(name(r.agent))} is ${r.kind === 'research' ? 'following the research trail while the provider searches' : r.kind === 'code' ? 'working at Maker mountain as project files arrive' : 'gathering an answer at Idea meadow'}. ${r.student ? `${e(name(r.student))} follows and watches the real demonstration. ` : ''}The walk reflects a running request; it does not estimate completion. Tap a world object to pause and inspect a teaching stop.` : r?.status === 'complete' ? `Your companion has returned. Open the basket to inspect what actually arrived${r.demo ? ' in this sample outing' : ''}.` : 'Tap a companion to check in, or a destination to see what can be gathered there.'}</p>${fieldGuide(biomeID, stopAttributes)}`;
+    return `<div class="wilds-scene ${db.room === 'night' ? 'night' : ''}" data-wilds-scene data-biome="${biomeID}" data-zone="${zone}" data-expedition="${e(r?.id || '')}" style="background:${db.room === 'night' ? 'linear-gradient(#263c56 0%,#435672 43%,#506453 44%,#677552 100%)' : `linear-gradient(${biome.sky} 0%,${biome.sky} 43%,${biome.earth} 44%,${biome.earth} 100%)`}" aria-label="Illustrated expedition trail. ${e(statusText(r))}."><svg class="wilds-scenery" viewBox="0 0 640 338" preserveAspectRatio="none" aria-hidden="true"><path d="M416 151 480 42 540 144 574 100 640 176V205H409Z" fill="#a4b5c5"/><path d="m462 72 18-30 22 37-20-8-11 5Z" fill="#fff7"/><path d="M0 178Q125 102 243 163T490 171T640 157V338H0Z" fill="#c1d7ac"/><path d="M0 229Q135 169 243 219T468 204T640 238V338H0Z" fill="#d9e5be"/><path d="M91 294Q191 221 170 206Q150 187 203 194Q258 215 334 169Q371 142 404 196Q440 248 516 230" fill="none" stroke="#efdfba" stroke-width="26" stroke-linecap="round"/><path d="M91 294Q191 221 170 206Q150 187 203 194Q258 215 334 169Q371 142 404 196Q440 248 516 230" fill="none" stroke="#cab99a" stroke-width="2" stroke-dasharray="5 8"/><g fill="#839e6f"><ellipse cx="51" cy="202" rx="25" ry="19"/><ellipse cx="601" cy="238" rx="24" ry="18"/><ellipse cx="294" cy="259" rx="15" ry="13"/></g><g fill="#78906b"><rect x="48" y="205" width="7" height="24" rx="3"/><rect x="598" y="241" width="6" height="22" rx="3"/></g><g fill="#d8a859"><path d="M296 119h65v54h-65Z"/><path d="m287 120 42-30 42 30Z" fill="#8f9dab"/><path d="M322 142h15v31h-15Z" fill="#97733d"/><rect x="303" y="131" width="10" height="12" rx="2" fill="#f8e8af"/><rect x="345" y="131" width="10" height="12" rx="2" fill="#f8e8af"/></g><g fill="#efc572"><circle cx="150" cy="267" r="4"/><circle cx="223" cy="280" r="3"/><circle cx="557" cy="283" r="4"/><circle cx="371" cy="287" r="3"/></g><g fill="#edc3bb"><circle cx="158" cy="248" r="4"/><circle cx="560" cy="269" r="3"/><circle cx="382" cy="281" r="3"/></g>${scenicDetails(biomeID)}</svg><span class="wilds-cloud"></span><span class="wilds-cloud second"></span>${[['meadow','Idea meadow'],['library','Source library'],['mountain','Maker mountain']].map(([id,label]) => btn('wilds-zone', label, 'wilds-zone', `data-zone="${id}" aria-label="Inspect ${label}"`)).join('')}${biome.objects.map((object,i) => btn('wilds-stop', biome.symbols[i], 'wilds-object', `${stopAttributes(i)} aria-label="Inspect ${e(object.toLowerCase())}"`)).join('')}<span class="wilds-home">⌂ ${e(biome.title)}</span>${AGENTS.map(id => `<button class="wilds-walker" data-action="wilds-pet" data-agent="${id}" data-wilds-walker="${id}" aria-label="Check in with ${e(name(id))}"><span class="wilds-backpack"></span>${d.mascot(id)}<span class="wilds-pet-label">${e(name(id))}${r?.student === id ? ' · apprentice' : ''}</span></button>`).join('')}<span class="wilds-particle" data-wilds-particle aria-hidden="true"></span></div><p class="wilds-scene-caption">${r?.status === 'running' ? `${e(name(r.agent))} is ${r.kind === 'research' ? 'following the research trail while the provider searches' : r.kind === 'code' ? 'working at Maker mountain as project files arrive' : 'gathering an answer at Idea meadow'}. ${r.student ? `${e(name(r.student))} follows and watches the real demonstration. ` : ''}The walk reflects a running request; it does not estimate completion. Tap a world object to pause and inspect a teaching stop.` : r?.status === 'complete' ? `Your companion has returned. Open the basket to inspect what actually arrived${r.demo ? ' in this sample outing' : ''}.` : 'Tap a companion to check in, or a destination to see what can be gathered there.'}</p>${fieldGuide(biomeID, stopAttributes)}${d.openNPC ? characterDirectory() : ''}`;
+  }
+  function characterDirectory() {
+    return `<details class="npc-directory" ${characterDirectoryOpen ? 'open' : ''}><summary>Meet the Wilds characters</summary><ul>${Object.entries(NPC_CHARACTERS).map(([id, character]) =>
+      `<li>${btn('wilds-npc', e(character.title), '', `id="wilds-npc-${id}" data-character="${id}" aria-label="Talk to ${e(character.title)}"`)}</li>`
+    ).join('')}</ul></details>`;
+  }
+  function npcAction(id) {
+    if (id === 'review') return d.setPage('lab');
+    if (id === 'chips') return d.setPage('lessons');
+    if (id === 'practice') {
+      const adventure = d.getDB().adventure;
+      const plan = NPC_OUTING_PLANS.practice;
+      adventure.kind = plan.kind;
+      adventure.goal ||= plan.goal;
+      adventure.skill ||= plan.skill;
+      adventure.practice = true;
+      adventure.panel = 'mission';
+      adventure.panelOpen = true;
+      d.save();
+      return d.setPage('adventure');
+    }
+    const s = state();
+    const plan = NPC_OUTING_PLANS[id];
+    if (plan) {
+      s.kind = plan.kind;
+      s.goal ||= plan.goal;
+    }
+    if (id === 'results') s.tab = 'inventory';
+    d.save();
+    d.render();
+    if (id === 'results') document.querySelector('[data-action="wilds-tab"][data-tab="inventory"]')?.focus();
+    else document.getElementById('wilds-goal')?.focus();
   }
   function fieldGuide(biomeID, stopAttributes) {
     const { discoveries } = state();
@@ -331,7 +366,10 @@ export function createWilds(d) {
   async function action(actionName, data = {}) {
     data = data.dataset || data;
     const s = state();
-    if (actionName === 'wilds-launch') {
+    if (actionName === 'wilds-npc') {
+      characterDirectoryOpen = true;
+      d.openNPC?.(data.character, { preferredAgent: mapRecord()?.agent || s.agent, onAction: npcAction });
+    } else if (actionName === 'wilds-launch') {
       if (d.getBusy()) return d.toast('Your companion is already working. Finish or stop that outing first.');
       const goal = s.goal.trim();
       if (!goal) return d.toast('Give your companion a specific goal first.');

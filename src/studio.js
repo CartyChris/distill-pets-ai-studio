@@ -521,7 +521,11 @@ export function createStudio(d) {
     if (local && kind === 'research') throw Error('Live web research needs an OpenRouter model. Choose one for this companion in Settings.');
     const controller = new AbortController();
     abort = controller;
-    const timeout = setTimeout(() => controller.abort(), local ? 180000 : 120000);
+    const abortRequest = () => controller.abort();
+    const signal = options.signal;
+    if (signal?.aborted) abortRequest();
+    else signal?.addEventListener('abort', abortRequest, { once: true });
+    const timeout = setTimeout(abortRequest, local ? 180000 : 120000);
     let response;
     try {
       const headers = { 'Content-Type':'application/json' };
@@ -530,7 +534,7 @@ export function createStudio(d) {
         headers['X-Title'] = 'Distill Pets AI Studio Live Studio';
       }
       const request = {
-        model, messages, stream: true,
+        model, messages: options.useMemory === false || !d.withMemory ? messages : d.withMemory(messages), stream: true,
         max_tokens: options.maxTokens ?? db.maxTokens,
         temperature: options.temperature ?? db.generation?.temperature ?? 0.7,
       };
@@ -665,6 +669,7 @@ export function createStudio(d) {
       };
     } finally {
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', abortRequest);
       if (abort === controller) abort = null;
     }
   }
@@ -1220,6 +1225,9 @@ export function createStudio(d) {
     afterRender,
     action,
     run,
+    datasetStream: (agent, messages, op, kind, model) => generate(agent, messages, op, kind, null, {
+      model, useMemory:false, recordEvents:false, temperature:0.3, maxTokens:Math.min(d.getDB().maxTokens,4096),
+    }),
     stream: (agent, messages, op, onChunk, options = {}) => generate(agent, messages, op, 'task', onChunk, { ...options, recordEvents: false }),
     cancel() {
       abort?.abort();

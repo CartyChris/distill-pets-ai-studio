@@ -33,6 +33,7 @@ const [worker, loader] = await Promise.all([
 const frontend = await build({
   ...common,
   entryPoints: ['standalone/entry.js'],
+  loader: {'.py':'text','.txt':'text','.md':'text'},
   outdir: 'build/inline',
   metafile: true,
   define: { ...common.define, 'import.meta.url': 'document.baseURI' },

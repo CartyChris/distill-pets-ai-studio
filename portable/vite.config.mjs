@@ -16,7 +16,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
-    rollupOptions: { output: { manualChunks: { 'world-engine': ['./src/world-engine.js'], 'chip-lab': ['./src/chip-lab.js'], conversations: ['./src/conversations.js'], 'model-catalog': ['./src/catalog.json'], animation: ['motion/mini'] } } },
+    rollupOptions: { output: { manualChunks: { 'world-engine': ['./src/world-engine.js'], 'chip-lab': ['./src/chip-lab.js'], conversations: ['./src/conversations.js'], 'model-catalog': ['./src/catalog.json'], 'field-kits': ['./src/field-kits.js'] } } },
   },
   server: { host: '127.0.0.1', strictPort: true },
   plugins: [{

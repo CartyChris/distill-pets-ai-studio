@@ -1,6 +1,7 @@
 export const STUDIO_VIEWS = Object.freeze([
   ['workspace', 'Workspace', 'new task write prompt'],
   ['chat', 'Conversations', 'chat threads messages history'],
+  ['memory', 'Memory banks', 'grove attachments knowledge research datasets python local kits lora gguf diffusion weight space dpo'],
   ['academy', 'Distillation Trail', 'tutorial learn beginner guide'],
   ['powers', 'Superpowers', 'workflow automation recipes'],
   ['forge', 'Forge studio', 'mermaid diagram generative ui'],

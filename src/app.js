@@ -3,6 +3,10 @@ import { ANIMALS, getSprite } from './pixels.js';
 import { createStudio, cleanStudio } from './studio.js';
 import { createAcademy, cleanAcademy } from './academy.js';
 import { createWilds, cleanWilds } from './wilds.js';
+import { createMemoryGrove } from './memory-grove.js';
+import { normalizeMemoryBanks } from './memory-engine.js';
+import { withMemory } from './memory-workflow.js';
+import { createNPCChat, cleanNPCConversations } from './npc-chat.js';
 import { createAdventure } from './adventure.js';
 import { cleanAdventure, queueGuidance, takeGuidance, stopGuidance, settleGuidance } from './adventure-state.js';
 import { createFieldKit, cleanPersonality } from './field-kit.js';
@@ -94,6 +98,8 @@ const DEFAULTS = () => ({
   academy: cleanAcademy(null),
   wilds: cleanWilds(null),
   adventure: cleanAdventure(null),
+  banks: [],
+  npcConversations: cleanNPCConversations(null),
   appearance: cleanAppearance(null),
   drafts: { task: '', fresh: '' },
 });
@@ -127,6 +133,7 @@ const moods = { milo: 'idle', nova: 'idle' };
 const root = $('app');
 const modal = $('modal');
 const ICONS = {
+  memory: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>',
   academy: '<path d="m2 9 10-5 10 5-10 5-10-5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8"/>',
   wilds: '<path d="m2 19 7-13 5 8 3-5 5 10H2ZM7 10l2 2 2-2M6 22c1-4 11-1 9-5"/>',
   customize: '<path d="M12 3C6 3 2 7 2 12s4 9 9 9c3 0 2-3 4-4s7 0 7-5-4-9-10-9Z"/><circle cx="7" cy="10" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="18" cy="12" r="1"/>',
@@ -214,6 +221,7 @@ function render() {
   const navScroll = root.querySelector('.mobile-nav')?.scrollLeft || 0;
   const a = db.agents[db.activeAgent];
   const titles = {
+    memory: ['Memory banks', 'Give your pets a shared reference library.'],
     academy: ['The Distillation Trail', 'Learn a useful trick. Teach a better brain.'],
     powers: ['Your little superpowers', 'Build a useful brain for the work you care about.'],
     forge: ['The Fable Forge', 'Turn a good idea into diagrams and interactive tools.'],
@@ -259,7 +267,7 @@ function render() {
       )
       .join('') ||
     '<p class="help" style="padding:0 8px">Your first good idea starts here.</p>'
-  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
+  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'memory' ? grove.view() : page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
   const dock = root.querySelector('.mobile-nav');
   if (dock) {
     dock.scrollLeft = navScroll;
@@ -381,7 +389,7 @@ async function completion(agent, messages, kind, op, opts = {}) {
   const result = await api.post(local ? '/api/desktop/complete' : '/api/complete', {
     ...opts,
     model,
-    messages,
+    messages: db.mode === 'live' && kind !== 'compare' ? withMemory(db.banks,messages) : messages,
     key: local ? (local.provider === 'unsloth' ? desktopSettings.getKey() : undefined) : db.mode === 'live' ? key : undefined,
     demo: db.mode === 'demo',
     kind,
@@ -914,6 +922,8 @@ function validateBackup(x) {
   fresh.academy = cleanAcademy(x.academy);
   fresh.wilds = cleanWilds(x.wilds);
   fresh.adventure = cleanAdventure(x.adventure);
+  fresh.banks = normalizeMemoryBanks(x.banks);
+  fresh.npcConversations = cleanNPCConversations(x.npcConversations);
   fresh.appearance = cleanAppearance(x.appearance || { preset: fresh.theme === 'dark' ? 'night' : 'pip' });
   fresh.drafts = { task: typeof x.drafts?.task === 'string' ? x.drafts.task.slice(0, 30000) : '', fresh: typeof x.drafts?.fresh === 'string' ? x.drafts.fresh.slice(0, 20000) : '' };
   for (const id of ['milo', 'nova'])
@@ -927,8 +937,9 @@ async function importWorkspace(file) {
     return toast('Choose a JSON backup smaller than 12 MB.');
   try {
     const next = validateBackup(JSON.parse(await file.text()));
+    for (const bank of next.banks) bank.enabled = false;
     openModal(
-      `<h2 id="modal-title">Replace this workspace?</h2><p>This backup contains ${next.tasks.length} tasks and ${next.lessons.length} lessons. Your current local workspace will be replaced.</p><div class="row">${button('import-confirm', 'Import this backup', 'primary')}${button('close', 'Cancel')}</div>`
+      `<h2 id="modal-title">Replace this workspace?</h2><p>This backup contains ${next.tasks.length} tasks, ${next.lessons.length} lessons and ${next.banks.length} banks. Imported banks start with sharing off. Your current local workspace will be replaced.</p><div class="row">${button('import-confirm', 'Import this backup', 'primary')}${button('close', 'Cancel')}</div>`
     );
     importWorkspace.pending = next;
   } catch (e) {
@@ -964,6 +975,7 @@ async function onAction(event) {
   const el = event.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const action = el.dataset.action;
+  if (action.startsWith('bank-')) return grove.action(action.slice(5),el.dataset);
   if (action.startsWith('desktop-') && desktopSettings) return desktopSettings.action(action);
   if (action === 'send') return;
   if (action.startsWith('lab-')) {
@@ -1070,6 +1082,8 @@ async function onAction(event) {
     }
   } else if (action === 'stop') {
     if (db.studio.lastRun) stopGuidance(db.adventure, db.studio.lastRun.id);
+    grove.stop();
+    npcChat.stop({release:false});
     conversations.stop();
     chipLab.stop?.();
     teaching.stop();
@@ -1296,6 +1310,7 @@ document.addEventListener('submit', e => {
   }
 });
 document.addEventListener('input', e => {
+  if (grove.input(e.target)) return;
   if (teaching.input(e.target)) return;
   if (superpowers.input(e.target)) return;
   if (forge.input(e.target)) return;
@@ -1317,6 +1332,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'desktop-unsloth-key') { void desktopSettings?.refreshModels(); return; }
   if (t.id === 'learn-import-file') { teaching.importData(t.files?.[0]).catch(error => toast(getError(error))); t.value = ''; return; }
+  if (grove.change(t)) return;
   if (teaching.change(t)) return;
   if (t.id === 'power-import-file') { superpowers.importData(t.files?.[0]).catch(error => toast(getError(error))); return; }
   if (superpowers.change(t)) return;
@@ -1483,7 +1499,12 @@ async function startExpedition(kind, goal, agent, options = {}) {
 }
 const academy = createAcademy({ getDB:()=>db, escape, button, icon, mascot, save, render, toast, setPage:v=>{page=v;visibleError='';render();}, setDraft:v=>{draft=v;selectedTask=null;save();}, setFreshTask:v=>{freshTask=v;save();}, selectTask:id=>{selectedTask=id;}, openTeach:teachDialog, openChip:id=>{db.activeLesson=id;page='lessons';save();render();}, download, openModal, getBusy:()=>busy, getModels:()=>models });
 const customizer = createCustomizer({ getDB:()=>db, escape, button, icon, mascot, save, render, toast, getBusy:()=>busy });
-const wilds = createWilds({ getDB:()=>db, escape, button, icon, mascot, save, render, toast, openModal, getBusy:()=>busy, setPage:v=>{page=v;render();}, startExpedition, openExpedition:record=>{if(['code','research'].includes(record.kind) && record.runId === db.studio.lastRun?.id){page=record.kind;render();}else if(record.taskId && db.tasks.some(t=>t.id===record.taskId)){selectedTask=record.taskId;page='workspace';render();}else if(record.runId === db.studio.lastRun?.id){page='live';render();}else{openModal(`<h2 id="modal-title">Saved outing journal</h2><p class="help">This outing’s output excerpt is preserved. The studio currently contains a later project.</p><pre class="output">${escape(record.text)}</pre>${button('close','Back to the trail')}`);}}, teachExpedition:async record=>{if(record.taskId){teachDialog(record.taskId);}else if(record.runId === db.studio.lastRun?.id){await studio.action('studio-learn', {});}else{toast('Open this outing’s journal. Its recorded resources stay saved; generate a fresh run to distill a new chip.');}}, interact:(id,action)=>interact(id,action) });
+const npcChat = createNPCChat({
+  getDB:()=>db, escape, save, openModal, download, getBusy:()=>busy, ready, start, finish,
+  currentOp:()=>operation, stream:(...args)=>studio.stream(...args),
+});
+const openNPC = (...args) => npcChat.open(...args);
+const wilds = createWilds({ openNPC, getDB:()=>db, escape, button, icon, mascot, save, render, toast, openModal, getBusy:()=>busy, setPage:v=>{page=v;render();}, startExpedition, openExpedition:record=>{if(['code','research'].includes(record.kind) && record.runId === db.studio.lastRun?.id){page=record.kind;render();}else if(record.taskId && db.tasks.some(t=>t.id===record.taskId)){selectedTask=record.taskId;page='workspace';render();}else if(record.runId === db.studio.lastRun?.id){page='live';render();}else{openModal(`<h2 id="modal-title">Saved outing journal</h2><p class="help">This outing’s output excerpt is preserved. The studio currently contains a later project.</p><pre class="output">${escape(record.text)}</pre>${button('close','Back to the trail')}`);}}, teachExpedition:async record=>{if(record.taskId){teachDialog(record.taskId);}else if(record.runId === db.studio.lastRun?.id){await studio.action('studio-learn', {});}else{toast('Open this outing’s journal. Its recorded resources stay saved; generate a fresh run to distill a new chip.');}}, interact:(id,action)=>interact(id,action) });
 
 function worldOuting() {
   const workshop = teaching.getOuting();
@@ -1522,7 +1543,7 @@ ${message}` : message;
   await startExpedition('task',goal,agent,{streaming:true,page:'adventure',dialogue:db.adventure.dialogue,skill:db.adventure.skill||message.slice(0,100),biome:db.adventure.biome});
 }
 const fieldKit = createFieldKit({getDB:()=>db,escape,button,icon,mascot,save,render:refreshFieldKit,toast,getBusy:()=>busy,emote:(id,kind)=>adventure.emote(id,kind)});
-const adventure = createAdventure({getDB:()=>db,getAgents:()=>Object.fromEntries(['milo','nova'].map(id=>[id,{...db.agents[id],mood:moods[id]}])),getOuting:worldOuting,escape,button,icon,mascot,save,paintPets,render,toast,openModal,fieldKit,getBusy:()=>busy,getError:()=>visibleError,hasKey:()=>!!key,setPage:v=>{page=v;visibleError='';render();},setDemo:()=>{if(!busy){db.mode='demo';save();}},launch:startExpedition,guide:guideWorld,teach:async r=>{if(r.workshop){page='teaching';render();}else if(r.taskId)teachDialog(r.taskId);else if(r.runId===db.studio.lastRun?.id)await studio.action('studio-learn',{});},openResult:r=>{if(r.workshop){page='teaching';render();}else if(r.taskId&&db.tasks.some(t=>t.id===r.taskId)){selectedTask=r.taskId;page='workspace';render();}else if(r.runId===db.studio.lastRun?.id){page=r.kind==='code'?'code':r.kind==='research'?'research':'live';render();}else{openModal(`<h2 id="modal-title">Saved outing result</h2><pre class="output">${escape(r.text||'No output was returned.')}</pre>${button('close','Back to the world')}`);}}});
+const adventure = createAdventure({openNPC,getDB:()=>db,getAgents:()=>Object.fromEntries(['milo','nova'].map(id=>[id,{...db.agents[id],mood:moods[id]}])),getOuting:worldOuting,escape,button,icon,mascot,save,paintPets,render,toast,openModal,fieldKit,getBusy:()=>busy,getError:()=>visibleError,hasKey:()=>!!key,setPage:v=>{page=v;visibleError='';render();},setDemo:()=>{if(!busy){db.mode='demo';save();}},launch:startExpedition,guide:guideWorld,teach:async r=>{if(r.workshop){page='teaching';render();}else if(r.taskId)teachDialog(r.taskId);else if(r.runId===db.studio.lastRun?.id)await studio.action('studio-learn',{});},openResult:r=>{if(r.workshop){page='teaching';render();}else if(r.taskId&&db.tasks.some(t=>t.id===r.taskId)){selectedTask=r.taskId;page='workspace';render();}else if(r.runId===db.studio.lastRun?.id){page=r.kind==='code'?'code':r.kind==='research'?'research':'live';render();}else{openModal(`<h2 id="modal-title">Saved outing result</h2><pre class="output">${escape(r.text||'No output was returned.')}</pre>${button('close','Back to the world')}`);}}});
 
 function recordLabReview(data) {
   const run=db.chipLab.runs.find(r=>r.id===data.runId),row=run?.cases.find(c=>c.id===data.caseId);
@@ -1670,7 +1691,12 @@ const desktopSettings = desktop ? createDesktopSettings(desktop, {
     render();
   },
 }) : null;
+const grove = createMemoryGrove({
+  ...toolDeps, getModels:availableModels, importTeaching:file=>teaching.importData(file),
+  datasetStream:(...args)=>studio.datasetStream(...args),
+});
 const studio = createStudio({
+  withMemory: messages=>withMemory(db.banks,messages),
   getDB: () => db,
   save,
   render,

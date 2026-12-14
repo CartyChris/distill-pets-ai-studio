@@ -1,0 +1,108 @@
+#modal:has(.npc-chat) {
+  width: min(100% - 24px, 590px);
+  padding: clamp(14px, 4vw, 27px);
+}
+
+.npc-chat {
+  --npc-border: var(--line, #dce1cd);
+  --npc-surface: var(--paper2, #f7f4e9);
+}
+
+.npc-chat [hidden] { display: none; }
+
+.npc-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 74px;
+  margin-bottom: 16px;
+  padding-inline-end: 48px;
+}
+
+#modal:has(.npc-chat) > .close {
+  position: absolute;
+  z-index: 1;
+  inset: 12px 12px auto auto;
+}
+
+.npc-header h2 {
+  font-size: clamp(1.25rem, 4.8vw, 1.9rem);
+  line-height: 1;
+  margin: 4px 0 0;
+}
+
+.npc-header p, .npc-speech p, .npc-clear p { margin: 0; }
+.npc-header p { font-size: .85rem; color: var(--muted); }
+
+.npc-portrait {
+  background: var(--npc-color);
+  border: 1px solid #4c3a2d24;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 74px;
+  flex: 0 0 68px;
+}
+
+.npc-portrait canvas { width: 54px; height: 72px; image-rendering: pixelated; }
+
+.npc-feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  padding: 4px 5px 5px 1px;
+  max-height: min(30dvh, 270px);
+  min-height: 92px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.npc-speech {
+  padding: 10px 13px;
+  border-radius: 4px 13px 13px 13px;
+  border: 1px solid var(--npc-border);
+  background: var(--npc-surface);
+}
+
+.npc-speech > b { display: block; font-size: .8rem; margin-bottom: 4px; }
+.npc-speech > p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+
+.npc-player {
+  background: var(--paper, #fffdf4);
+  border-radius: 13px 4px 13px 13px;
+  margin-inline-start: min(10%, 40px);
+}
+
+.npc-actions, .npc-options, .npc-live-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.npc-live-heading { justify-content: space-between; }
+.npc-live-heading h3 { margin: 0; }
+.npc-chat button, #npc-pet, .npc-directory button, .npc-directory summary { min-height: 44px; }
+.npc-chat .label { display: block; margin-block: 8px 4px; }
+#npc-pet, #npc-question { font-size: 16px; width: 100%; }
+#npc-question { resize: vertical; }
+.npc-model, .npc-status, .npc-privacy { color: var(--muted); font-size: .85rem; line-height: 1.4; margin: 8px 0; overflow-wrap: anywhere; }
+.npc-status:empty { margin: 0; }
+.npc-clear { border: 1px solid var(--npc-border); border-radius: 12px; padding: 10px; }
+
+.npc-directory { margin-top: 1rem; }
+.npc-directory summary { cursor: pointer; padding-block: 12px; font-weight: 700; }
+.npc-directory ul { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; gap: 8px; }
+
+.npc-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

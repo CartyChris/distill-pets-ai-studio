@@ -10,7 +10,15 @@ A playful AI workspace where your pets help you write, research, build, and teac
 
 ## Get started
 
-**New in 0.7.1**
+**New in 0.8.0 · The Memory Grove**
+
+- Meet **Pip the Reviewer** and six other characters in **Open World → Meet characters**. Try a field exercise offline or choose a pet for a live conversation. The map now has 29 landmarks and eight passport trails.
+- Create **Memory banks** for your team. Import files, choose when to share excerpts, and make supervised or preference datasets with a model of your choice. [Follow one example from notebook to model](docs/memory-grove.md)
+- Download the [text kit](bridge/README.md) for LoRA, rsLoRA, DoRA, DPO, weight arithmetic, local inference and GGUF conversion. Try the [image kit](diffusion/README.md) for Stable Diffusion, LCM-LoRA, FLUX.1-schnell and SDXL adapter training. Both run in a terminal on your own hardware with compatible models.
+
+[Get the HTML, Mac app and Python kits](https://github.com/CartyChris/distill-pets-ai-studio/releases/latest)
+
+**Also included from 0.7.1**
 
 - **macOS edition** bundles the application and backend. Assign Ollama, Unsloth Studio, or OpenRouter to either companion. Use a folder in iCloud Drive or another file-sync service to keep your workspace current across Macs. [macOS guide](desktop/README.md)
 - **Single-file HTML edition** opens directly from disk with the compiled Rust/WASM core, Playground, Wilds, diagram renderer, and code previews. OpenRouter live inference uses the network. [Single-file guide](standalone/README.md)
@@ -37,10 +45,10 @@ a little open world with nature walks, classrooms, friendly characters, and
 places to stop and learn. You can also keep the actual responses, generated
 files, sources, and teacher–student messages open beside the adventure.
 
-![Milo the fox teacher in a wizard hat and Nova the bunny student in a flower crown exploring the Wilds together.](docs/images/wilds-together.png)
+![Milo the fox teacher in a wizard hat and Nova the bunny student in a flower crown exploring the Wilds together.](docs/images/memory-grove-camp.png)
 
 *Milo and Nova at Curiosity Camp. This is an actual screenshot from the free
-Playground, with custom outfits and scenery; no paid model run is shown.*
+Playground, with custom outfits and scenery. [See the phone view](docs/images/wilds-phone.png).*
 
 ## How it works
 
@@ -172,6 +180,7 @@ supported Android browsers offer their usual install action.
 | View | What you can do |
 | --- | --- |
 | Workspace | Complete a task, review its output, and distill an approved example. |
+| Memory banks | Share relevant notes, review datasets and pack local training kits. |
 | Conversations | Continue bounded streamed threads with frozen model/chip settings. |
 | Distillation Trail | Follow five evidence-based steps from a teaching goal to a fresh comparison. |
 | Teaching workshop | Practice, receive teacher feedback, revise, curate examples, and reserve independent validation tasks. |
