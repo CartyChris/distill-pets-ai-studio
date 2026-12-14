@@ -5,6 +5,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 const browser = await chromium.launch();
 const calls = [],
   errors = [];
+let researchGate;
 const url = process.env.APP_URL || 'http://127.0.0.1:5173';
 try {
   const page = await browser.newPage({
@@ -22,7 +23,7 @@ try {
     calls.push(r.request().postDataJSON());
     return r.fulfill({ json: { text: 'Found it.', model: 'fixture/teacher' } });
   });
-  await page.route('https://openrouter.ai/**', (r) => {
+  await page.route('https://openrouter.ai/**', async (r) => {
     const body = r.request().postDataJSON();
     calls.push(body);
     const delta = body.plugins
@@ -33,6 +34,7 @@ try {
           ],
         }
       : { content: JSON.stringify([{ prompt: 'What causes tides?', response: 'Gravity.' }]) };
+    if (body.plugins && researchGate) await researchGate;
     return r.fulfill({
       contentType: 'text/event-stream',
       body:
@@ -44,6 +46,18 @@ try {
       .locator('[data-action="bank-' + name + '"]')
       .first()
       .click();
+  const preview = async (title, count) => {
+    const dialog = page.getByRole('dialog', { name: title });
+    await dialog.waitFor();
+    assert.equal(calls.length, count);
+    assert.match(await dialog.textContent(), /https:\/\/openrouter\.ai\/api\/v1\/chat\/completions/);
+    assert.doesNotMatch(await dialog.textContent(), /fixture-secret-not-a-real-key/);
+    return {
+      dialog,
+      body: JSON.parse(await dialog.locator('#bank-request-body').textContent()),
+      send: () => dialog.getByRole('button', { name: 'Send request' }).click(),
+    };
+  };
   const view = async (name) => {
     await page.locator('[data-action="views"]:visible').first().click();
     await page.locator('dialog [data-page="' + name + '"]').click();
@@ -91,8 +105,32 @@ try {
   await act('generate-tab');
   await page.fill('#bank-goal', 'Teach tides');
   await page.selectOption('#bank-source', 'web');
+  await page.locator('[data-action="bank-generate"]:enabled').waitFor();
+  const beforeDrafts = calls.length;
   await act('generate');
+  let researchPreview = await preview('Review web research request', beforeDrafts);
+  assert.deepEqual(researchPreview.body.plugins, [{ id: 'web', max_results: 5 }]);
+  assert.equal(researchPreview.body.messages[1].content, 'Teach tides');
+  await researchPreview.dialog.getByRole('button', { name: 'Cancel' }).click();
+  await researchPreview.dialog.waitFor({ state: 'hidden' });
+  assert.equal(calls.length, beforeDrafts);
+  await act('generate');
+  researchPreview = await preview('Review web research request', beforeDrafts);
+  await researchPreview.send();
+  let draftPreview = await preview('Review dataset writer request', beforeDrafts + 1);
+  assert.deepEqual(calls.at(-1), researchPreview.body);
+  assert.match(draftPreview.body.messages[1].content, /Verified guide/);
+  await page.keyboard.press('Escape');
+  await draftPreview.dialog.waitFor({ state: 'hidden' });
+  assert.equal(calls.length, beforeDrafts + 1);
+
+  await act('generate');
+  researchPreview = await preview('Review web research request', beforeDrafts + 1);
+  await researchPreview.send();
+  draftPreview = await preview('Review dataset writer request', beforeDrafts + 2);
+  await draftPreview.send();
   await page.locator('[data-action="bank-keep"]').first().waitFor();
+  assert.deepEqual(calls.at(-1), draftPreview.body);
   assert.equal((await data()).banks[0].entries.length, 1);
   const research = calls.find((c) => c.plugins);
   assert.ok(research);
@@ -105,11 +143,31 @@ try {
   await page.selectOption('#bank-source', 'bank');
   await page.fill('#bank-goal', 'Teach sunfish');
   await act('generate');
+  const bankPreview = await preview('Review dataset writer request', beforeDrafts + 3);
+  assert.match(bankPreview.body.messages[1].content, /submerged lighthouse/);
+  await bankPreview.send();
   await page.locator('[data-action="bank-discard"]').first().waitFor();
+  assert.deepEqual(calls.at(-1), bankPreview.body);
   assert.match(JSON.stringify(calls.at(-1)), /submerged lighthouse/);
   assert.ok(!calls.at(-1).plugins);
   await act('discard');
   assert.equal((await data()).banks[0].entries.length, 2);
+  await page.selectOption('#bank-source', 'web');
+  let releaseResearch;
+  researchGate = new Promise((resolve) => { releaseResearch = resolve; });
+  await act('generate');
+  researchPreview = await preview('Review web research request', beforeDrafts + 4);
+  const [request] = await Promise.all([
+    page.waitForRequest('https://openrouter.ai/api/v1/chat/completions'),
+    researchPreview.send(),
+  ]);
+  assert.deepEqual(request.postDataJSON(), researchPreview.body);
+  await page.locator('.grove [data-action="stop"]').click();
+  releaseResearch();
+  researchGate = null;
+  await page.locator('.grove [data-action="bank-generate"]').waitFor();
+  assert.equal(calls.length, beforeDrafts + 5);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
   await act('kits-tab');
   await fits();
   const download = async (name) => {
@@ -137,9 +195,12 @@ try {
   await act('workshop');
   await page.locator('.learn-hero').waitFor();
   assert.equal((await data()).teaching.rows[0].approved, false);
+  await view('memory');
+  await page.locator('.grove').getByRole('button', { name: 'Dataset Garden' }).click();
+  await page.getByRole('heading', { name: 'Dataset Garden', exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'PASS phone import, consent, retrieval, web fixtures, review, portable kits, reload, workshop handoff',
+    'PASS phone import, retrieval, request previews, cancel, stop, review, portable kits and handoffs',
   );
 } finally {
   await browser.close();

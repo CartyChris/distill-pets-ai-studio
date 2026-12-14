@@ -3,6 +3,8 @@ import { ANIMALS, getSprite } from './pixels.js';
 import { createStudio, cleanStudio } from './studio.js';
 import { createAcademy, cleanAcademy } from './academy.js';
 import { createWilds, cleanWilds } from './wilds.js';
+import { cleanGarden } from './dataset-engine.js';
+import { createGarden } from './dataset-garden.js';
 import { createMemoryGrove } from './memory-grove.js';
 import { normalizeMemoryBanks } from './memory-engine.js';
 import { withMemory } from './memory-workflow.js';
@@ -98,6 +100,7 @@ const DEFAULTS = () => ({
   academy: cleanAcademy(null),
   wilds: cleanWilds(null),
   adventure: cleanAdventure(null),
+  garden: cleanGarden(null),
   banks: [],
   npcConversations: cleanNPCConversations(null),
   appearance: cleanAppearance(null),
@@ -133,6 +136,7 @@ const moods = { milo: 'idle', nova: 'idle' };
 const root = $('app');
 const modal = $('modal');
 const ICONS = {
+  garden: '<path d="M12 21v-6C12 9 16 5 22 5c0 6-4 10-10 10ZM12 12C6 12 3 9 3 4c6 0 9 3 9 8ZM5 21h14"/>',
   memory: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>',
   academy: '<path d="m2 9 10-5 10 5-10 5-10-5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8"/>',
   wilds: '<path d="m2 19 7-13 5 8 3-5 5 10H2ZM7 10l2 2 2-2M6 22c1-4 11-1 9-5"/>',
@@ -221,6 +225,7 @@ function render() {
   const navScroll = root.querySelector('.mobile-nav')?.scrollLeft || 0;
   const a = db.agents[db.activeAgent];
   const titles = {
+    garden: ['Dataset Garden', 'Grow a reviewed dataset for a local model.'],
     memory: ['Memory banks', 'Give your pets a shared reference library.'],
     academy: ['The Distillation Trail', 'Learn a useful trick. Teach a better brain.'],
     powers: ['Your little superpowers', 'Build a useful brain for the work you care about.'],
@@ -267,7 +272,7 @@ function render() {
       )
       .join('') ||
     '<p class="help" style="padding:0 8px">Your first good idea starts here.</p>'
-  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'memory' ? grove.view() : page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
+  }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'garden' ? garden.view() : page === 'memory' ? grove.view() : page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
   const dock = root.querySelector('.mobile-nav');
   if (dock) {
     dock.scrollLeft = navScroll;
@@ -922,6 +927,7 @@ function validateBackup(x) {
   fresh.academy = cleanAcademy(x.academy);
   fresh.wilds = cleanWilds(x.wilds);
   fresh.adventure = cleanAdventure(x.adventure);
+  fresh.garden = cleanGarden(x.garden);
   fresh.banks = normalizeMemoryBanks(x.banks);
   fresh.npcConversations = cleanNPCConversations(x.npcConversations);
   fresh.appearance = cleanAppearance(x.appearance || { preset: fresh.theme === 'dark' ? 'night' : 'pip' });
@@ -937,9 +943,10 @@ async function importWorkspace(file) {
     return toast('Choose a JSON backup smaller than 12 MB.');
   try {
     const next = validateBackup(JSON.parse(await file.text()));
+    for (const row of next.garden.rows) row.decision = 'pending';
     for (const bank of next.banks) bank.enabled = false;
     openModal(
-      `<h2 id="modal-title">Replace this workspace?</h2><p>This backup contains ${next.tasks.length} tasks, ${next.lessons.length} lessons and ${next.banks.length} banks. Imported banks start with sharing off. Your current local workspace will be replaced.</p><div class="row">${button('import-confirm', 'Import this backup', 'primary')}${button('close', 'Cancel')}</div>`
+      `<h2 id="modal-title">Replace this workspace?</h2><p>This backup contains ${next.tasks.length} tasks, ${next.lessons.length} lessons and ${next.banks.length} banks. Imported banks start with sharing off. Garden examples require review again. Your current local workspace will be replaced.</p><div class="row">${button('import-confirm', 'Import this backup', 'primary')}${button('close', 'Cancel')}</div>`
     );
     importWorkspace.pending = next;
   } catch (e) {
@@ -975,6 +982,7 @@ async function onAction(event) {
   const el = event.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const action = el.dataset.action;
+  if (action.startsWith('garden-')) return garden.action(action.slice(7), el.dataset);
   if (action.startsWith('bank-')) return grove.action(action.slice(5),el.dataset);
   if (action.startsWith('desktop-') && desktopSettings) return desktopSettings.action(action);
   if (action === 'send') return;
@@ -1082,6 +1090,7 @@ async function onAction(event) {
     }
   } else if (action === 'stop') {
     if (db.studio.lastRun) stopGuidance(db.adventure, db.studio.lastRun.id);
+    garden.stop();
     grove.stop();
     npcChat.stop({release:false});
     conversations.stop();
@@ -1310,7 +1319,7 @@ document.addEventListener('submit', e => {
   }
 });
 document.addEventListener('input', e => {
-  if (grove.input(e.target)) return;
+  if (garden.input(e.target) || grove.input(e.target)) return;
   if (teaching.input(e.target)) return;
   if (superpowers.input(e.target)) return;
   if (forge.input(e.target)) return;
@@ -1332,7 +1341,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'desktop-unsloth-key') { void desktopSettings?.refreshModels(); return; }
   if (t.id === 'learn-import-file') { teaching.importData(t.files?.[0]).catch(error => toast(getError(error))); t.value = ''; return; }
-  if (grove.change(t)) return;
+  if (garden.change(t) || grove.change(t)) return;
   if (teaching.change(t)) return;
   if (t.id === 'power-import-file') { superpowers.importData(t.files?.[0]).catch(error => toast(getError(error))); return; }
   if (superpowers.change(t)) return;
@@ -1691,6 +1700,10 @@ const desktopSettings = desktop ? createDesktopSettings(desktop, {
     render();
   },
 }) : null;
+const garden = createGarden({
+  ...toolDeps, getModels: availableModels, getKey: () => key,
+  getLocalKey: () => desktopSettings?.getKey(), hasDesktop: () => Boolean(desktop),
+});
 const grove = createMemoryGrove({
   ...toolDeps, getModels:availableModels, importTeaching:file=>teaching.importData(file),
   datasetStream:(...args)=>studio.datasetStream(...args),

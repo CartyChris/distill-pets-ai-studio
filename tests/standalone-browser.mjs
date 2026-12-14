@@ -35,6 +35,16 @@ try {
   await page.getByText('A rainbow is sunlight wearing all its colors!', { exact: false }).first().waitFor();
   assert.ok((await saved(page)).tasks.some(task => task.model === 'playground/sample' && task.demo === true));
 
+  await gotoView(page, 'Dataset Garden');
+  await page.locator('[data-action="garden-starter"]').click();
+  assert.equal((await saved(page)).garden.rows.length, 3);
+  await page.locator('[data-action="garden-train"]').first().click();
+  await page.locator('[data-action="garden-hold"]').last().click();
+  await page.locator('[data-action="garden-pack"]').first().click();
+  const [kit] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="garden-download"]').click()]);
+  const gardenFiles = unzipSync(await readFile(await kit.path()));
+  assert.ok(gardenFiles['teacher.py'] && gardenFiles['mlx_train.py'] && gardenFiles['gguf_coach.py']);
+  assert.equal(strFromU8(gardenFiles['heldout.jsonl']).trim().split('\n').length,1);
   await gotoView(page, 'Teaching workshop');
   await page.locator('[data-action="learn-audit"]').click();
   await page.getByText('Latest dataset check', { exact: true }).waitFor();

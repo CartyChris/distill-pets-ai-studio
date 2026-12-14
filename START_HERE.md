@@ -1,6 +1,6 @@
 # Distill Pets AI Studio — Astra / v0 handoff
 
-This repository contains the complete current **0.8.0 application source**, its lockfile,
+This repository contains the complete current **0.9.0 application source**, its lockfile,
 tests, PWA assets, pet artwork, Wilds gallery, existing research and documentation,
 plus the handoff below. The working application is included at the repository root.
 Rust/WASM analysis, recursive teaching, reviewed training bundles and Python
@@ -9,6 +9,10 @@ future work for Astra. Read docs/learning-core.md before changing the core.
 Version 0.5 also includes coordinated pet play, nature trails, an arrival-based
 passport and journal, and a Canvas PNG postcard camera. Preserve these during
 any framework migration; their state and tests are documented in docs/wilds-play.md.
+
+[Dataset Garden](docs/dataset-garden.md) connects seed sampling, provider previews,
+review and export to local MLX, Transformers and GGUF workflows. Preserve its
+review state, separate holdouts and explicit confirmations during migration.
 
 The Memory Grove adds a [portable dataset and training workflow](docs/memory-grove.md).
 Keep the offline and Mac editions, character conversations, and user-controlled

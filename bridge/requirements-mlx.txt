@@ -1,0 +1,2 @@
+# Apple Silicon macOS with native Python 3.10 or later.
+mlx-lm[train]==0.31.3

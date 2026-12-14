@@ -1,6 +1,8 @@
 # Distill Pets AI Studio
 
-A playful AI workspace where your pets help you write, research, build, and teach.
+Teach AI models with pixel pets. Build and review datasets, compare prompts on local GGUF models, and export training kits for MLX or Safetensors. Available for macOS, the web, and as a single HTML file.
+
+[Download the latest release](https://github.com/CartyChris/distill-pets-ai-studio/releases/latest) · [Follow the orchard lesson](docs/dataset-garden.md) · [Explore the Wilds](docs/images/memory-grove-camp.png)
 
 ## Contributors
 
@@ -10,7 +12,19 @@ A playful AI workspace where your pets help you write, research, build, and teac
 
 ## Get started
 
-**New in 0.8.0 · The Memory Grove**
+### New in 0.9.0 · Dataset Garden
+
+Open **All views → Dataset Garden → Try an orchard lesson**. Pick two answers for training and hold one back to test the model. This short exercise works offline and needs no API key.
+
+![The orchard lesson in Dataset Garden with two training examples and a separate test question.](docs/images/dataset-garden.png)
+
+- **Build your own batch.** Paste a source or choose a private memory bank. Preview the exact request before asking a teacher to draft examples. A second model can suggest corrections. You approve each answer.
+- **Choose a teacher.** Use OpenAI-compatible or Anthropic-compatible text APIs, Gemini, OpenRouter, NVIDIA NIM, local desktop models, Claude Code or a trusted command-line program. [Teacher setup](bridge/TEACHERS.md)
+- **Choose what changes.** Compare prompts directly on a [GGUF file](bridge/GGUF.md), or train adapters and full models from compatible floating-point checkpoints using [MLX](bridge/MLX.md) or [Transformers](bridge/README.md). The Python tools run on your hardware. Model weights are separate downloads.
+
+[See the phone layout](docs/images/dataset-garden-phone.png) · [Step-by-step dataset guide](docs/dataset-garden.md)
+
+### Memory Grove and the Wilds
 
 - Meet **Pip the Reviewer** and six other characters in **Open World → Meet characters**. Try a field exercise offline or choose a pet for a live conversation. The map now has 29 landmarks and eight passport trails.
 - Create **Memory banks** for your team. Import files, choose when to share excerpts, and make supervised or preference datasets with a model of your choice. [Follow one example from notebook to model](docs/memory-grove.md)
@@ -18,7 +32,7 @@ A playful AI workspace where your pets help you write, research, build, and teac
 
 [Get the HTML, Mac app and Python kits](https://github.com/CartyChris/distill-pets-ai-studio/releases/latest)
 
-**Also included from 0.7.1**
+### Editions and companions
 
 - **macOS edition** bundles the application and backend. Assign Ollama, Unsloth Studio, or OpenRouter to either companion. Use a folder in iCloud Drive or another file-sync service to keep your workspace current across Macs. [macOS guide](desktop/README.md)
 - **Single-file HTML edition** opens directly from disk with the compiled Rust/WASM core, Playground, Wilds, diagram renderer, and code previews. OpenRouter live inference uses the network. [Single-file guide](standalone/README.md)
@@ -29,7 +43,7 @@ A playful AI workspace where your pets help you write, research, build, and teac
 Astra to follow the [full upgrade prompt](handoff/ASTRA_PROMPT.md). The complete
 working app is included.
 
-**New in 0.6.0**
+### Find your way around
 
 - Open **All views** or press **Ctrl+K** (**⌘K** on Mac) to find a tool by name or by what you want to do.
 - In **Chip lab**, enter one criterion per line and rate each answer in a blind A/B comparison. Export the ratings with your experiment report.
@@ -68,14 +82,11 @@ Playground, with custom outfits and scenery. [See the phone view](docs/images/wi
 New to distillation? Open **Distillation Trail** for a guided five-step experiment,
 with visible model-call estimates and checks based on work you have completed.
 **Try the playground** uses labeled prepared samples without an API key. Real
-generation uses your own OpenRouter key and credits.
+generation can use your own provider credentials or a connected local desktop model.
 
-![Milo and Nova visiting the Flower Classroom together in the Wilds.](docs/images/wilds-flower-classroom.png)
+![Pip the Reviewer in a field exercise in the Wilds.](docs/images/pip-field-exercise.png)
 
-*A stop at the Flower Classroom. On a teaching outing, a flower, tree, or other
-landmark can become an analogy for your chosen topic. The scenery illustrates
-the workflow; returned model output and reviewed examples supply the learning
-material. This gallery scene uses Playground mode.*
+*Talk to Pip in Open World to practice checking an answer. You can try the exercise offline.*
 
 ## Pets, chips, and Superpowers
 
@@ -161,9 +172,10 @@ npm run dev
 
 Open the localhost address printed by Vite. Choose **Try the playground** for
 labeled samples without a key. For actual inference, open **Settings**, enter
-your OpenRouter key, choose model IDs, and select live mode. Keys stay in tab
-memory and are sent only to the local completion route or OpenRouter streaming
-endpoint. They are excluded from saved workspaces and exports.
+your OpenRouter key, choose model IDs, and select live mode. Dataset Garden
+also accepts a separate key for a single request to a selected provider.
+Review the destination before sending. Keys entered in the key fields are
+excluded from saved workspaces and exports. Keep secrets out of prompts and URLs.
 
 ```sh
 npm run build
@@ -181,6 +193,7 @@ supported Android browsers offer their usual install action.
 | --- | --- |
 | Workspace | Complete a task, review its output, and distill an approved example. |
 | Memory banks | Share relevant notes, review datasets and pack local training kits. |
+| Dataset Garden | Plan a batch, preview teacher requests, review each answer and export separate training and test sets. |
 | Conversations | Continue bounded streamed threads with frozen model/chip settings. |
 | Distillation Trail | Follow five evidence-based steps from a teaching goal to a fresh comparison. |
 | Teaching workshop | Practice, receive teacher feedback, revise, curate examples, and reserve independent validation tasks. |

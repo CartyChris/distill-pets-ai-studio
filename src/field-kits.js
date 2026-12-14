@@ -12,7 +12,32 @@ import imageRequirements from '../diffusion/requirements.txt?raw';
 import imageCheck from '../diffusion/test_diffusion.py?raw';
 import diffusion from '../diffusion/diffusion.py?raw';
 
+import { splitRows } from './dataset-engine.js';
+import teacherCLI from '../bridge/teacher.py?raw';
+import teacherTests from '../bridge/test_teacher.py?raw';
+import teacherGuide from '../bridge/TEACHERS.md?raw';
+import mlxRunner from '../bridge/mlx_train.py?raw';
+import mlxTests from '../bridge/test_mlx.py?raw';
+import mlxGuide from '../bridge/MLX.md?raw';
+import mlxRequirements from '../bridge/requirements-mlx.txt?raw';
+import ggufCoach from '../bridge/gguf_coach.py?raw';
+import ggufTests from '../bridge/test_gguf.py?raw';
+import ggufGuide from '../bridge/GGUF.md?raw';
+const teacherFiles = {
+  'teacher.py': teacherCLI,
+  'test_teacher.py': teacherTests,
+  'TEACHERS.md': teacherGuide,
+};
 const textFiles = {
+  ...teacherFiles,
+  'mlx_train.py': mlxRunner,
+  'test_mlx.py': mlxTests,
+  'MLX.md': mlxGuide,
+  'requirements-mlx.txt': mlxRequirements,
+  'gguf_coach.py': ggufCoach,
+  'test_gguf.py': ggufTests,
+  'GGUF.md': ggufGuide,
+
   'bridge.py': bridge,
   'check_bridge.py': checkBridge,
   'README.md': textGuide,
@@ -170,7 +195,52 @@ export function buildFieldKit(bank, image, selection, chip) {
       .filter((line) => line && JSON.parse(line).rejected)
       .map((line) => line + '\n')
       .join('');
+  return zipFiles(files);
+}
+
+function zipFiles(files) {
   return zipSync(Object.fromEntries(Object.entries(files).map(([name, data]) => [name, strToU8(data)])), {
     level: 6,
+  });
+}
+
+export function teacherZip(plan) {
+  if (plan.local) throw Error('Local pet models use the desktop connection.');
+  return zipFiles({
+    ...teacherFiles,
+    'teacher-input.txt': plan.input,
+    'teacher-settings.json': JSON.stringify(plan.settings, null, 2),
+    'START-HERE.md':
+      '# Teacher request\n\nRead TEACHERS.md for setup. Review the destination and prompt again in the terminal. Import teacher-output.json in the same Dataset Garden preview.\n',
+  });
+}
+
+export function gardenZip(lab, instructions) {
+  const { train, heldout, log } = splitRows(lab);
+  if (!train.length) throw Error('Approve a training example first.');
+  const lines = (rows) => rows.map((row) => JSON.stringify(row) + '\n').join('');
+  return zipFiles({
+    ...textFiles,
+    'START-HERE.md':
+      '# Dataset Garden\n\n' +
+      instructions +
+      '\n\nOnly approved rows are in reviewed.jsonl and its alias examples.jsonl. Keep heldout.jsonl separate. The review log may include private feedback. Check rights and remove sensitive data before sharing.\n',
+    'review-log.json': JSON.stringify({ version: 1, rows: log }, null, 2),
+    'reviewed.jsonl': lines(train),
+    'examples.jsonl': lines(train),
+    'heldout.jsonl': lines(heldout),
+    'preferences.jsonl': lines(train.filter((row) => row.rejected)),
+    'memory.json': JSON.stringify(
+      {
+        name: 'Reviewed garden',
+        enabled: false,
+        entries: train.map((row) => ({ ...row, text: row.prompt + '\n' + row.response })),
+      },
+      null,
+      2,
+    ),
+    ...(lab.original?.trim() ? { 'original.txt': lab.original.trim() } : {}),
+    'candidate.txt': lab.candidate.trim(),
+    ...(lab.alternative?.trim() ? { 'alternative.txt': lab.alternative.trim() } : {}),
   });
 }

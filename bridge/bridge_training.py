@@ -1,6 +1,8 @@
-"""Local SFT and DPO with PEFT adapters on causal language models."""
+"""Local SFT and DPO for full causal language models and PEFT adapters."""
 
+from contextlib import nullcontext
 import hashlib
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import re
@@ -8,9 +10,9 @@ import re
 import torch
 import torch.nn.functional as F
 from huggingface_hub import snapshot_download
-from peft import LoraConfig, PeftModel, get_peft_model, get_peft_model_state_dict
-from safetensors import SafetensorError
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, set_seed
+from peft import LoraConfig, PeftModel, get_peft_model, get_peft_model_state_dict, prepare_model_for_kbit_training
+from safetensors import SafetensorError, safe_open
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, set_seed
 
 from bridge_common import BridgeError, new_directory, read_json, require
 
@@ -21,6 +23,7 @@ MODEL_FILES = (
     "chat_templates/*.jinja", "vocab.*", "merges.txt", "*.model", "tekken.json",
 )
 REPORT_NAME = "distill-pets-training.json"
+FLOAT_WEIGHT_DTYPES = {"F64", "F32", "F16", "BF16"}
 
 
 def fingerprint(root, files):
@@ -56,17 +59,37 @@ def load_config(model):
     return config
 
 
-def load_model(path, config, device):
-    dtype = torch.bfloat16 if device == "cuda" and torch.cuda.is_bf16_supported() else torch.float32
+def require_floating_weights(path):
+    try:
+        for file in sorted(path.glob("*.safetensors")):
+            with safe_open(file, framework="pt", device="cpu") as tensors:
+                for key in tensors.keys():
+                    if key.endswith(".weight"):
+                        require(tensors.get_slice(key).get_dtype() in FLOAT_WEIGHT_DTYPES,
+                                f"{file.name}: {key} needs an unquantized floating-point weight")
+    except SafetensorError as exc:
+        raise BridgeError(f"Invalid base safetensors: {exc}") from exc
+
+
+def load_model(path, config, device, *, full_weights=False, quantization=None):
+    bf16 = device == "cuda" and torch.cuda.is_bf16_supported()
+    dtype = torch.bfloat16 if bf16 and not full_weights else torch.float32
+    options = {}
+    if quantization is not None:
+        dtype = quantization.bnb_4bit_compute_dtype
+        options = {"quantization_config": quantization, "device_map": {"": torch.cuda.current_device()}}
     try:
         model, info = AutoModelForCausalLM.from_pretrained(
             path, config=config, dtype=dtype, output_loading_info=True,
-            trust_remote_code=False, local_files_only=True, use_safetensors=True,
+            trust_remote_code=False, local_files_only=True, use_safetensors=True, **options,
         )
     except SafetensorError as exc:
         raise BridgeError(f"Invalid base safetensors: {exc}") from exc
     issues = [key for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs") if info.get(key)]
     require(not issues, "Checkpoint did not load exactly: " + ", ".join(f"{key}={info[key][:5]}" for key in issues))
+    if quantization is not None:
+        require(getattr(model, "is_loaded_in_4bit", False), "bitsandbytes did not load the model in 4-bit")
+        return model
     return model.to(device)
 
 
@@ -76,6 +99,15 @@ def choose_device(requested):
         return next(device for device in ("cuda", "mps", "cpu") if available[device])
     require(available[requested], f"{requested} is unavailable in this PyTorch build or on this system")
     return requested
+
+
+def qlora_config():
+    require(find_spec("bitsandbytes") is not None,
+            "QLoRA requires bitsandbytes. Install bitsandbytes==0.48.2 in the CUDA PyTorch environment")
+    require(torch.cuda.get_device_capability()[0] >= 6, "QLoRA requires a GPU with CUDA compute capability 6.0 or newer")
+    compute_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+    return BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
+                              bnb_4bit_compute_dtype=compute_dtype)
 
 
 def encode_example(tokenizer, row, label, max_length, method):
@@ -115,9 +147,10 @@ def completion_logps(model, sequence, device):
     return F.log_softmax(logits, dim=-1).gather(1, labels.unsqueeze(-1)).squeeze(-1)
 
 
-def reference_scores(model, examples, device):
+def reference_scores(model, examples, device, *, full_weights=False):
     model.eval()
-    with model.disable_adapter(), torch.no_grad():
+    reference = nullcontext() if full_weights else model.disable_adapter()
+    with reference, torch.no_grad():
         scores = [(completion_logps(model, chosen, device).sum() -
                    completion_logps(model, rejected, device).sum()).item() for chosen, rejected in examples]
     return scores
@@ -132,12 +165,18 @@ def example_loss(model, example, reference, args, device):
 
 
 def train_model(args, rows, validation, plan):
-    output = Path(args.output)
-    require(not output.exists(), f"{output} already exists. Choose a new output directory")
+    output = Path(args.output).expanduser()
+    full_weights = args.adapter == "full"
+    quantized_base = args.adapter == "qlora"
     set_seed(args.seed)
-    device = choose_device(args.device)
+    if quantized_base:
+        require(torch.cuda.is_available(), "QLoRA requires CUDA with an NVIDIA GPU and a CUDA PyTorch build")
+    device = choose_device("cuda" if quantized_base else args.device)
+    quantization = qlora_config() if quantized_base else None
     base, base_hash = verified_model_path(args.model, args.revision)
     config = load_config(base)
+    if full_weights or quantized_base:
+        require_floating_weights(base)
     model_limit = getattr(config, "max_position_embeddings", None)
     max_length = min(args.max_length, model_limit) if isinstance(model_limit, int) and model_limit > 0 else args.max_length
     tokenizer = AutoTokenizer.from_pretrained(base, trust_remote_code=False, local_files_only=True, use_fast=True)
@@ -147,13 +186,19 @@ def train_model(args, rows, validation, plan):
                 for index, row in enumerate(rows, start=1)]
     held_out = [encode_example(tokenizer, row, f"Validation row {index}", max_length, args.method)
                 for index, row in enumerate(validation, start=1)]
-    model = get_peft_model(load_model(base, config, device), LoraConfig(
-        r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0, bias="none", task_type="CAUSAL_LM",
-        target_modules="all-linear", use_rslora=args.adapter == "rslora", use_dora=args.adapter == "dora",
-    ))
+    model = load_model(base, config, device, full_weights=full_weights, quantization=quantization)
+    if full_weights:
+        model.requires_grad_(True)
+    else:
+        if quantized_base:
+            model = prepare_model_for_kbit_training(model, gradient_checkpointing_kwargs={"use_reentrant": False})
+        model = get_peft_model(model, LoraConfig(
+            r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0, bias="none", task_type="CAUSAL_LM",
+            target_modules="all-linear", use_rslora=args.adapter == "rslora", use_dora=args.adapter == "dora",
+        ))
     if args.method == "dpo":
-        references = reference_scores(model, examples, device)
-        heldout_refs = reference_scores(model, held_out, device)
+        references = reference_scores(model, examples, device, full_weights=full_weights)
+        heldout_refs = reference_scores(model, held_out, device, full_weights=full_weights)
         # The same deterministic forward mode is used for the reference and policy.
         model.eval()
     else:
@@ -187,25 +232,31 @@ def train_model(args, rows, validation, plan):
                       for example, reference in zip(held_out, heldout_refs)]
         plan["validation_loss"] = sum(losses) / len(losses)
         require(torch.isfinite(torch.tensor(losses)).all().item(), "Nonfinite validation loss")
-    require(all(torch.isfinite(tensor).all().item() for tensor in get_peft_model_state_dict(model).values()),
-            "Nonfinite adapter weights")
+    weights = trainable if full_weights else get_peft_model_state_dict(model).values()
+    with torch.no_grad():
+        require(all(torch.isfinite(tensor).all().item() for tensor in weights), "Nonfinite trained weights")
+    plan.update(status="complete", device=device, effective_max_length=max_length, optimizer_steps=steps,
+                epoch_losses=epoch_losses, base_sha256=base_hash,
+                trainable_parameters=sum(parameter.numel() for parameter in trainable))
+    if quantized_base:
+        plan["quantization_compute_dtype"] = str(quantization.bnb_4bit_compute_dtype).removeprefix("torch.")
     with new_directory(output):
         model.save_pretrained(output, safe_serialization=True)
         tokenizer.save_pretrained(output)
-        adapter_files = [output / name for name in ("adapter_config.json", "adapter_model.safetensors")]
-        plan.update(status="complete", device=device, effective_max_length=max_length, optimizer_steps=steps,
-                    epoch_losses=epoch_losses, base_sha256=base_hash,
-                    adapter_sha256=fingerprint(output, adapter_files))
+        if not full_weights:
+            adapter_files = [output / name for name in ("adapter_config.json", "adapter_model.safetensors")]
+            plan["adapter_sha256"] = fingerprint(output, adapter_files)
         (output / REPORT_NAME).write_text(json.dumps(plan, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return plan
 
 
 def merge_adapter(args):
-    output = Path(args.output)
-    require(not output.exists(), f"{output} already exists. Choose a new output directory")
-    adapter = Path(args.adapter).resolve()
+    output = Path(args.output).expanduser()
+    require(not (output.exists() or output.is_symlink()), f"{output} already exists. Choose a new output directory")
+    adapter = Path(args.adapter).expanduser().resolve()
     report = read_json(adapter / REPORT_NAME)
     require(isinstance(report, dict) and report.get("status") == "complete", "Adapter training did not complete")
+    require(report.get("artifact") != "standalone", "A standalone checkpoint is ready to use without merge")
     adapter_weights = adapter / "adapter_model.safetensors"
     adapter_config = adapter / "adapter_config.json"
     require(fingerprint(adapter, [adapter_config, adapter_weights]) == report.get("adapter_sha256"),

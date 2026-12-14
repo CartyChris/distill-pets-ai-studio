@@ -81,6 +81,10 @@ for (const kind of ['Text', 'Image']) {
         'dry_run',
       );
       run('check_bridge.py');
+      for (const name of ['test_gguf.py','test_teacher.py','test_mlx.py']) {
+        assert.ok(unpacked[name]);
+        run(name);
+      }
       assert.ok(!unpacked['chip.txt']);
       const custom = unzipSync(buildFieldKit(bank, false, 'local', chip));
       assert.equal(strFromU8(custom['chip.txt']), chip.instructions);

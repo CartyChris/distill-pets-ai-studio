@@ -1,0 +1,253 @@
+.dataset-garden {
+  scroll-margin-top: 80px;
+}
+.garden-hero {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 92% 126%, #578853 0 32%, transparent 32.3%),
+    radial-gradient(ellipse at 66% 149%, #386f50 0 40%, transparent 40.3%),
+    linear-gradient(118deg, #123d38, #276557 72%, #408776);
+}
+.garden-hero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.35;
+  background: radial-gradient(circle at 80% 31%, #ffe99c 1px, transparent 2px) 0 0/78px 56px;
+  mask-image: linear-gradient(90deg, transparent 30%, black);
+}
+.garden-scene {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  padding: 0 16px 3px;
+  border-bottom: 9px solid #e3b87d;
+  box-shadow: 0 5px #492a2859;
+}
+.garden-scene:before {
+  content: '';
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: linear-gradient(#ffedbc, #f5b569);
+  box-shadow: 0 0 0 10px #ffedbc25;
+  z-index: -1;
+}
+.garden-scene svg {
+  width: 52px;
+  height: 65px;
+  transform-origin: bottom center;
+  animation: garden-breeze 5s ease-in-out infinite alternate;
+}
+@keyframes garden-breeze {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-scene svg {
+    animation: none;
+  }
+}
+.dataset-garden .garden-steps button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.garden-steps span {
+  border-radius: 50%;
+  min-width: 25px;
+  line-height: 25px;
+  background: var(--paper2);
+  font-size: 13px;
+}
+.garden-steps [aria-pressed='true'] span {
+  color: white;
+  background: var(--green);
+}
+.garden-stack,
+.garden-reviews,
+.garden-split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.garden-split {
+  grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr);
+}
+.garden-reviews {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: start;
+}
+.garden-reviews [data-state='train'] {
+  border-color: var(--green);
+}
+.garden-reviews [data-state='hold'] {
+  border-color: var(--orange);
+}
+.dataset-garden label.garden-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.garden-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+.dataset-garden .garden-samples {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 7px;
+}
+.garden-samples li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--paper2);
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 14px;
+}
+.garden-samples small {
+  text-transform: capitalize;
+  font-weight: 650;
+  color: var(--green);
+}
+.dataset-garden pre,
+.garden-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dataset-garden pre {
+  max-height: 350px;
+  overflow: auto;
+  background: #173934;
+  color: #eaf7e7;
+  padding: 15px;
+  border-radius: 14px;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+}
+.dataset-garden textarea {
+  min-height: 88px;
+  line-height: 1.45;
+}
+#garden-seed {
+  min-height: 155px;
+}
+.dataset-garden .card hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 710px) {
+  .dataset-garden .garden-steps button {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 1px;
+    font-size: 13px;
+  }
+  .dataset-garden .garden-hero {
+    min-height: 116px;
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    gap: 0;
+  }
+  .dataset-garden .garden-hero h2 {
+    font-size: 21px;
+  }
+  .dataset-garden .garden-hero p {
+    font-size: 13px;
+  }
+  .garden-scene {
+    zoom: 0.57;
+    padding: 0;
+  }
+  .dataset-garden .garden-hero .eyebrow {
+    font-size: 9px;
+  }
+  .dataset-garden .garden-split {
+    gap: 8px;
+  }
+}
+@media (max-width: 370px) {
+  .dataset-garden .garden-steps button {
+    font-size: 11px;
+  }
+  .garden-scene {
+    zoom: 0.42;
+  }
+}
+.garden-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.garden-counts span {
+  white-space: nowrap;
+}
+.garden-counts span + span:before {
+  content: '·';
+  margin-right: 12px;
+}
+.dataset-garden .garden-vote {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 0.9fr 0.9fr;
+  gap: 5px;
+  align-self: end;
+}
+.dataset-garden .garden-vote button {
+  padding-inline: 3px;
+  font-size: 13px;
+}
+.dataset-garden .garden-vote [data-action='garden-train'].primary {
+  background: #20714c;
+  color: white;
+  border-color: #20714c;
+}
+.dataset-garden .garden-vote [data-action='garden-hold'].primary {
+  background: #a75314;
+  color: white;
+  border-color: #a75314;
+}
+@media (max-width: 430px) {
+  .garden-counts {
+    gap: 4px 7px;
+  }
+  .garden-counts span + span:before {
+    margin-right: 7px;
+  }
+  .dataset-garden .garden-hero .garden-counts {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .dataset-garden .garden-hero .garden-counts {
+    font-size: 11px;
+  }
+  .garden-counts {
+    gap: 4px;
+  }
+  .garden-counts span + span:before {
+    margin-right: 4px;
+  }
+}

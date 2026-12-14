@@ -1,7 +1,7 @@
 {
   "name": "distill-pets-ai-studio",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite --config portable/vite.config.mjs --host 127.0.0.1",
@@ -48,7 +48,7 @@
     "type": "git",
     "url": "git+https://github.com/CartyChris/distill-pets-ai-studio.git"
   },
-  "description": "A playful OpenRouter agent, workflow, model-chip and generative UI studio.",
+  "description": "Teach AI models with pixel pets. Build and review datasets, compare prompts on local GGUF models, and export training kits for MLX or Safetensors. Available for macOS, the web, and as a single HTML file.",
   "engines": {
     "node": ">=22"
   }

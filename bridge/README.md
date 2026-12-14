@@ -5,6 +5,17 @@ Portable terminal tools for Mac, Linux and Windows. Extract the kit beside its
 Run `python bridge.py --help` to see the commands. Use `python3` on systems
 where that is the Python 3 command, or `py -3` on Windows.
 
+## Pick a workflow
+
+- [Teacher CLI](TEACHERS.md) previews an API or executable request before sending it.
+- [MLX-LM](MLX.md) trains on an Apple Silicon Mac.
+- [Coach Prompt and Benchmark](GGUF.md) compare instructions on a local GGUF file.
+- The Transformers instructions below train on compatible floating-point checkpoints.
+
+A Dataset Garden export includes reviewed.jsonl for training and heldout.jsonl
+for independent tests. Keep the holdout out of training and prompt development.
+The generic release ZIP contains a sample, which you should replace with your own data.
+
 ## Quick checks
 
 Python 3.10 or later can inspect the kit and plan training without installing ML
@@ -22,7 +33,7 @@ pair also needs a different `rejected` answer. Rows can include an optional
 answers, negatives and source rights before using them. A notes-only bank may
 have zero training rows and can still supply reference context for inference.
 
-## Supervised and preference adapters
+## Supervised and preference fine-tuning
 
 Create a virtual environment. The following commands also install the training
 and weight-editing dependencies. If you need a particular CPU/CUDA build,
@@ -57,6 +68,7 @@ trainable checkpoint for LoRA or weight edits.
 python bridge.py train --model ./base-model --output adapter
 python bridge.py train --model ./base-model --output dora --adapter dora
 python bridge.py train --model ./base-model --output preference --adapter rslora --method dpo --examples preferences.jsonl
+python bridge.py train --model ./base-model --output tuned-model --adapter full --examples reviewed.jsonl
 ```
 
 - **SFT** applies cross-entropy to the assistant completion. A teacher's written
@@ -66,21 +78,50 @@ python bridge.py train --model ./base-model --output preference --adapter rslora
   **rsLoRA** changes the scaling with rank. **DoRA** trains a magnitude term
   alongside low-rank updates to direction. Layer and hardware compatibility
   depend on the selected model.
-- **DPO** uses both answers and their log probability ratio from the frozen,
-  adapter-disabled base. The trainer evaluates the reference once per pair.
-  Keep weak negatives, mislabeled pairs and ambiguous preferences out of the
-  training file.
+- **Full-weight fine-tuning** optimizes every model parameter, including the
+  embeddings and all transformer layers. It uses FP32 weights and AdamW.
+  Budget memory for model weights, gradients, optimizer state and activations,
+  plus disk space for the complete output checkpoint. The output is a standalone
+  Transformers directory with Safetensors weights, config and tokenizer.
+- **DPO** uses both answers and their log probability ratio relative to the
+  original model. Adapter training scores the reference with adapters disabled.
+  Full-weight training scores it before the first optimizer step. The trainer
+  evaluates the reference once per pair. Keep weak negatives, mislabeled pairs
+  and ambiguous preferences out of the training file.
 
 Pass `--validation held-out.jsonl` for a separate labeled set from fresh
 prompts. The trainer checks normalized prompt overlap and reports validation
 loss. It rejects sequences over the active limit instead of truncating answers.
-Evaluate generated answers on unseen tasks before deciding whether to deploy
-an adapter. Each run writes a new output directory with the adapter, tokenizer
-and a training report. Keep that report with the adapter for verified merge.
-Training uses small sequential batches with optional `--accumulate` and saves
-the finished adapter at the end of the run.
+Evaluate generated answers on unseen tasks before deployment. Each run writes
+a new output directory with its weights, tokenizer and training report. Keep
+that report with adapters for verified merge. Training uses small sequential
+batches with optional `--accumulate` and saves the result at the end of the run.
 [PEFT LoRA variants](https://huggingface.co/docs/peft/main/en/developer_guides/lora)
 [DPO](https://huggingface.co/docs/trl/dpo_trainer)
+
+### CUDA QLoRA
+
+Use `--adapter qlora` on a single NVIDIA CUDA GPU. Start with the original
+floating-point Transformers Safetensors checkpoint and install the optional
+bitsandbytes package in the CUDA PyTorch environment. This runner quantizes
+supported linear layers to NF4 with double quantization during loading,
+freezes the base, and trains a LoRA adapter. Compute uses BF16 on GPUs with
+native BF16 support and FP16 otherwise. bitsandbytes 0.48.2 provides CUDA
+wheels for supported Linux and Windows systems. Check wheel, driver and GPU
+compatibility for your system. [bitsandbytes installation](https://huggingface.co/docs/bitsandbytes/v0.48.2/installation)
+[Transformers bitsandbytes guide](https://huggingface.co/docs/transformers/v4.56.2/quantization/bitsandbytes)
+
+```sh
+python -m pip install bitsandbytes==0.48.2
+python bridge.py train --model ./base-model --examples reviewed.jsonl --validation held-out.jsonl --adapter qlora --device cuda --output qlora-adapter
+python bridge.py merge --base ./base-model --adapter qlora-adapter --output qlora-merged
+```
+
+Dry runs validate options and file separation without probing CUDA or loading
+model weights. The QLoRA training output is an adapter. The merge command
+applies it to the exact original floating-point checkpoint and can run on CPU
+without bitsandbytes. Evaluate the merged model separately, since its base
+weights have different precision from the NF4 training model.
 
 ## Local chat with memory and chips
 
@@ -113,7 +154,8 @@ to avoid shell quoting for longer prompts.
 Merge a bridge-trained adapter against its original base. The bridge checks
 SHA-256 fingerprints of the base files and adapter weights/config before
 merging. Results are written to a fresh Transformers directory. GGUF
-conversion requires a compatible architecture and a llama.cpp checkout with
+conversion can use that directory or the directory from full-weight training.
+It requires a compatible architecture and a llama.cpp checkout with
 its converter dependencies installed. A separate converter environment can
 be selected with `--converter-python`. The bridge supports `f16` (default),
 `f32`, `bf16` and `q8_0` export. Other quantization types can use the
@@ -164,7 +206,9 @@ compatible base. Test the copy before exporting it to GGUF.
 
 `python check_bridge.py` exercises example and memory parsing, failure paths
 and the Ollama HTTP request using a loopback test server. Add `--ml` in the
-training environment for tiny random CPU-only SFT, DPO, merges and weight edits.
+training environment for tiny random CPU-only adapter and full-weight SFT and
+DPO runs, merges and weight edits. Use `--cuda-qlora` in the CUDA environment
+to exercise NF4 training and the CPU merge on a tiny model.
 These fixtures verify the mechanics. Assess model quality on your own held-out
 examples.
 

@@ -68,7 +68,7 @@ const policy = [
   "default-src 'none'",
   "script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:",
   "style-src 'unsafe-inline'",
-  "connect-src https://openrouter.ai",
+  "connect-src https://openrouter.ai https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://integrate.api.nvidia.com",
   "img-src data: blob: https:",
   'font-src data:',
   'worker-src blob:',

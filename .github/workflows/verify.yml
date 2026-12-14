@@ -22,6 +22,7 @@ jobs:
       - run: npm run test:desktop
       - run: npm run test:features
       - run: npm run test:memory
+      - run: node tests/dataset-garden.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -54,6 +55,7 @@ jobs:
             curl --silent --fail http://127.0.0.1:5194/api/_healthcheck && break
             sleep 1
           done
+          APP_URL=http://127.0.0.1:5194 node tests/garden-browser.mjs
           APP_URL=http://127.0.0.1:5194 npm run test:browser:grove
           APP_URL=http://127.0.0.1:5194 npm run test:browser:core
           APP_URL=http://127.0.0.1:5194 npm run test:browser:play

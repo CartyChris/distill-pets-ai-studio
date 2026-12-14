@@ -78,11 +78,20 @@ def inspect(args):
 
 
 def train(args):
+    full_weights = args.adapter == "full"
+    quantized_base = args.adapter == "qlora"
+    require(not full_weights or args.rank is None, "rank applies only to adapters")
+    require(not quantized_base or args.device in ("auto", "cuda"), "QLoRA requires CUDA. Use --device cuda or auto")
+    if args.rank is None and not full_weights:
+        args.rank = 8
     require(16 <= args.max_length <= 65536, "max-length must be between 16 and 65536")
-    require(1 <= args.rank <= 1024 and 0 < args.learning_rate <= 1, "invalid rank or learning rate")
+    require((args.rank is None or 1 <= args.rank <= 1024) and 0 < args.learning_rate <= 1,
+            "invalid rank or learning rate")
     require(args.epochs > 0 and args.accumulate > 0 and 0 <= args.seed < 2**32,
             "epochs and accumulate must be positive and seed must fit an unsigned 32-bit integer")
     require(math.isfinite(args.beta) and args.beta > 0, "beta must be positive")
+    output = Path(args.output).expanduser()
+    require(not (output.exists() or output.is_symlink()), f"{output} already exists. Choose a new output directory")
     rows, digest = read_examples(args.examples, args.method)
     require(rows, f"{args.examples} has no training examples")
     validation = []
@@ -95,6 +104,7 @@ def train(args):
                 "A validation prompt also appears in training")
     plan = {"status": "dry_run", "model": args.model, "revision": args.revision, "method": args.method,
             "adapter": args.adapter, "rank": args.rank, "epochs": args.epochs, "seed": args.seed,
+            "artifact": "standalone" if full_weights else "adapter", "base_quantization": "nf4" if quantized_base else None,
             "max_length": args.max_length, "device": args.device, "learning_rate": args.learning_rate,
             "gradient_accumulation": args.accumulate, "beta": args.beta if args.method == "dpo" else None,
             "examples": len(rows), "examples_sha256": digest, "validation_examples": len(validation),
@@ -236,15 +246,16 @@ def build_parser():
     inspect_parser.add_argument("--memory", default="memory.json")
     inspect_parser.set_defaults(run=inspect)
 
-    train_parser = commands.add_parser("train", help="Train an SFT or DPO adapter for a causal text model")
+    train_parser = commands.add_parser("train", help="Fine-tune a causal text model with SFT or DPO")
     train_parser.add_argument("--examples", default="examples.jsonl")
     train_parser.add_argument("--validation", help="Separate labeled JSONL with disjoint prompts")
     train_parser.add_argument("--model", required=True, help="Local Transformers directory or Hugging Face model ID")
     train_parser.add_argument("--revision", help="Full Hugging Face commit hash for a remote model")
-    train_parser.add_argument("--output", required=True, help="New directory for adapter, tokenizer and training report")
+    train_parser.add_argument("--output", required=True, help="New directory for model or adapter, tokenizer and report")
     train_parser.add_argument("--method", choices=["sft", "dpo"], default="sft")
-    train_parser.add_argument("--adapter", choices=["lora", "rslora", "dora"], default="lora")
-    train_parser.add_argument("--rank", type=int, default=8)
+    train_parser.add_argument("--adapter", choices=["lora", "rslora", "dora", "qlora", "full"], default="lora",
+                              help="Use full for a standalone checkpoint or qlora for CUDA NF4 adapters")
+    train_parser.add_argument("--rank", type=int, help="Adapter rank (default: 8)")
     train_parser.add_argument("--epochs", type=int, default=1)
     train_parser.add_argument("--learning-rate", type=float, default=1e-4)
     train_parser.add_argument("--accumulate", type=int, default=1)

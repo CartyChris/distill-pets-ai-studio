@@ -56,12 +56,27 @@ def check_cli(root):
     output = root / "dry"
     train = ("train", "--examples", examples, "--model", "fixture/no-download", "--output", output, "--dry-run")
     assert json.loads(run(*train, "--method", "dpo"))["status"] == "dry_run"
+    full_report = json.loads(run(*train, "--adapter", "full", "--method", "dpo"))
+    assert full_report["artifact"] == "standalone" and full_report["rank"] is None
+    qlora_report = json.loads(run(*train, "--adapter", "qlora"))
+    assert qlora_report["artifact"] == "adapter" and qlora_report["base_quantization"] == "nf4"
+    run(*train, "--adapter", "full", "--rank", "8", failure="rank applies only to adapters")
+    run(*train, "--adapter", "qlora", "--device", "cpu", failure="QLoRA requires CUDA")
+    run(*train, "--adapter", "qlora", "--device", "mps", failure="QLoRA requires CUDA")
     assert not output.exists()
+    output.mkdir()
+    marker = output / "existing.txt"
+    marker.write_text("keep", encoding="utf-8")
+    run(*train, "--adapter", "full", failure="already exists")
+    assert marker.read_text(encoding="utf-8") == "keep"
+    marker.unlink()
+    output.rmdir()
     chip = root / "chip.txt"
     chip.write_text("Answer in one sentence.", encoding="utf-8")
     validation = root / "validation.jsonl"
     validation.write_text(json.dumps({**row, "prompt": " WHICH   CITY? "}) + "\n", encoding="utf-8")
-    run(*train, "--validation", validation, failure="validation prompt also appears")
+    for adapter_type in ("lora", "qlora", "full"):
+        run(*train, "--adapter", adapter_type, "--validation", validation, failure="validation prompt also appears")
     examples.write_text(json.dumps({"prompt": "Which city?", "response": "Lisbon."}) + "\n", encoding="utf-8")
     run(*train, "--method", "dpo", failure="rejected must be nonempty")
     examples.write_text(json.dumps(row) + "\n", encoding="utf-8")
@@ -134,13 +149,13 @@ def make_model(path):
         "{% if add_generation_prompt %}{{ 'assistant: ' }}{% endif %}"
     )
     tokenizer.save_pretrained(path)
-    GPT2LMHeadModel(GPT2Config(vocab_size=len(tokenizer), n_positions=128, n_embd=16, n_layer=1, n_head=2,
+    GPT2LMHeadModel(GPT2Config(vocab_size=len(tokenizer), n_positions=128, n_embd=16, n_layer=2, n_head=2,
                              eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id)).save_pretrained(path)
 
 
 def check_training(root, examples):
     import torch
-    from safetensors.torch import load_file
+    from safetensors.torch import load_file, save_file
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from peft import PeftModel
 
@@ -169,6 +184,41 @@ def check_training(root, examples):
         actual = AutoModelForCausalLM.from_pretrained(output).eval()
         with torch.no_grad():
             torch.testing.assert_close(actual(**inputs).logits, expected(**inputs).logits, atol=1e-6, rtol=1e-5)
+    original_weights = (base / "model.safetensors").read_bytes()
+    before = AutoModelForCausalLM.from_pretrained(base).eval()
+    for method in ("sft", "dpo"):
+        output = root / f"full-{method}"
+        train = ("train", "--model", base, "--examples", examples, "--max-length", "128", "--device", "cpu",
+                 "--adapter", "full", "--method", method, "--validation", validation, "--output", output)
+        report = json.loads(run_here(*train))
+        assert report["artifact"] == "standalone" and report["optimizer_steps"] == 1
+        assert report["trainable_parameters"] == sum(parameter.numel() for parameter in before.parameters())
+        assert report["validation_loss"] > 0 and "adapter_sha256" not in report
+        if method == "dpo":
+            assert math.isclose(report["epoch_losses"][0], math.log(2), abs_tol=1e-5)
+        assert not (output / "adapter_config.json").exists()
+        actual = AutoModelForCausalLM.from_pretrained(output).eval()
+        old_parameters = dict(before.named_parameters())
+        for key in ("transformer.wte.weight", "transformer.h.0.mlp.c_fc.weight", "transformer.h.1.mlp.c_fc.weight"):
+            assert not torch.equal(old_parameters[key], actual.get_parameter(key)), key
+        assert AutoTokenizer.from_pretrained(output).chat_template
+        run_here(*train, failure="already exists")
+        run_here("merge", "--base", base, "--adapter", output, "--output", root / "invalid-full-merge",
+                 failure="standalone checkpoint")
+    assert (base / "model.safetensors").read_bytes() == original_weights
+    nonfloating = root / "nonfloating-model"
+    make_model(nonfloating)
+    weights = nonfloating / "model.safetensors"
+    tensors = load_file(weights)
+    tensors["transformer.h.0.mlp.c_fc.weight"] = tensors["transformer.h.0.mlp.c_fc.weight"].to(torch.int8)
+    save_file(tensors, weights, metadata={"format": "pt"})
+    run_here("train", "--model", nonfloating, "--examples", examples, "--output", root / "invalid-full",
+             "--adapter", "full", "--device", "cpu", failure="needs an unquantized floating-point weight")
+    assert not (root / "invalid-full").exists()
+    if not torch.cuda.is_available():
+        run_here("train", "--model", base, "--examples", examples, "--output", root / "invalid-qlora",
+                 "--adapter", "qlora", failure="QLoRA requires CUDA")
+        assert not (root / "invalid-qlora").exists()
     wrong_base = root / "wrong-model"
     make_model(wrong_base)
     run_here("merge", "--base", wrong_base, "--adapter", root / "lora", "--output", root / "wrong-merge",
@@ -177,6 +227,27 @@ def check_training(root, examples):
     oversized.write_text(json.dumps({"prompt": "Which " * 150, "response": "Lisbon."}), encoding="utf-8")
     run_here("train", "--model", base, "--examples", oversized, "--output", root / "too-long",
              "--max-length", "128", failure="limit is 128")
+
+
+def check_cuda_qlora(root, examples):
+    import torch
+    from safetensors.torch import load_file
+    from transformers import AutoModelForCausalLM
+
+    base = root / "qlora-base"
+    make_model(base)
+    adapter = root / "qlora"
+    output = root / "qlora-merged"
+    report = json.loads(run_here("train", "--model", base, "--examples", examples, "--device", "cuda",
+                                 "--adapter", "qlora", "--output", adapter))
+    assert report["optimizer_steps"] == 1 and report["base_quantization"] == "nf4"
+    assert report["quantization_compute_dtype"] in {"bfloat16", "float16"}
+    weights = load_file(adapter / "adapter_model.safetensors")
+    assert any(tensor.count_nonzero().item() for key, tensor in weights.items() if "lora_B" in key)
+    run_here("merge", "--base", base, "--adapter", adapter, "--output", output)
+    merged = AutoModelForCausalLM.from_pretrained(output).eval()
+    with torch.no_grad():
+        assert torch.isfinite(merged(torch.tensor([[3, 4]])).logits).all().item()
 
 
 def check_weights(root):
@@ -215,8 +286,9 @@ def check_weights(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ml", action="store_true")
+    parser.add_argument("--cuda-qlora", action="store_true", help="Run an NF4 training and merge smoke test on CUDA")
     args = parser.parse_args()
-    if args.ml:
+    if args.ml or args.cuda_qlora:
         ENV.update(TOKENIZERS_PARALLELISM="false")
         os.environ.update(ENV)
     with tempfile.TemporaryDirectory(prefix="distill-bridge-") as temp:
@@ -226,7 +298,10 @@ def main():
         if args.ml:
             check_training(root, examples)
             check_weights(root)
-            print("PASS CPU LoRA, rsLoRA DPO, DoRA, adapter merge parity and safetensors arithmetic")
+            print("PASS CPU LoRA, rsLoRA DPO, DoRA, full-weight SFT and DPO, adapter merge parity and safetensors arithmetic")
+        if args.cuda_qlora:
+            check_cuda_qlora(root, examples)
+            print("PASS CUDA NF4 QLoRA training and CPU merge")
 
 
 if __name__ == "__main__":

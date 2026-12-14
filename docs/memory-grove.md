@@ -18,7 +18,7 @@ Start in **Memory banks**. Choose **Try a nature notebook** or give a new bank a
 
 ## 2. Make a dataset
 
-Open **Make data**, describe a skill and choose a writer. Use the selected bank even with automatic sharing off, or choose **Research the web first**. The button sends the inputs described beside it.
+Open **Make data**, describe a skill and choose a writer. Use the selected bank even with automatic sharing off, or choose **Research the web first**. Check the preview and confirm each request individually. A web search and the subsequent draft have separate confirmations. For a staged batch, use [Dataset Garden](dataset-garden.md) to import saved pairs or append bank excerpts.
 
 The bank route uses up to ten matching excerpts or the first records when nothing matches, capped at 10,000 characters. The web route sends the goal to an OpenRouter researcher, then hands the research to your selected writer. A local writer works in the Mac app. Search requires internet, a key and a compatible provider. A result without provider citation links is rejected. Links are leads to check, and do not prove that each claim is supported.
 
