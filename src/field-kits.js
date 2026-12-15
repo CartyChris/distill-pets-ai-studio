@@ -31,11 +31,23 @@ const teacherFiles = {
   'test_teacher.py': teacherTests,
   'TEACHERS.md': teacherGuide,
 };
+import pairLab from '../bridge/pair_lab.py?raw';
+import pairCheck from '../bridge/test_pair_lab.py?raw';
+import pairHelp from '../bridge/PAIRS.md?raw';
+import latent from '../bridge/latent_lesson.py?raw';
+import latentCheck from '../bridge/test_latent_lesson.py?raw';
+import latentHelp from '../bridge/LATENT.md?raw';
 const textFiles = {
+  'pair_lab.py': pairLab,
+  'test_pair_lab.py': pairCheck,
+  'PAIRS.md': pairHelp,
+  'latent_lesson.py': latent,
+  'test_latent_lesson.py': latentCheck,
+  'LATENT.md': latentHelp,
   ...teacherFiles,
-  'plan_handoff.py':handoffTool,
-  'test_plan_handoff.py':handoffCheck,
-  'PLAN.md':handoffHelp,
+  'plan_handoff.py': handoffTool,
+  'test_plan_handoff.py': handoffCheck,
+  'PLAN.md': handoffHelp,
   'mlx_train.py': mlxRunner,
   'test_mlx.py': mlxTests,
   'MLX.md': mlxGuide,
@@ -253,5 +265,54 @@ export function gardenZip(lab, instructions) {
     ...(lab.original?.trim() ? { 'original.txt': lab.original.trim() } : {}),
     'candidate.txt': lab.candidate.trim(),
     ...(lab.alternative?.trim() ? { 'alternative.txt': lab.alternative.trim() } : {}),
+  });
+}
+
+export function pairZip(split, settings, result) {
+  const lines = (rows) => rows.map((row) => JSON.stringify(row) + '\n').join('');
+  const asRows = (pairs) =>
+    pairs.flatMap((p) => [p.a, p.b].map((item) => ({ prompt: item.prompt, response: item.label })));
+  return zipFiles({
+    ...textFiles,
+    'train-pairs.jsonl': lines(split.train),
+    'heldout-pairs.jsonl': lines(split.heldout),
+    'reviewed.jsonl': lines(asRows(split.train)),
+    'heldout.jsonl': lines(asRows(split.heldout)),
+    'experiment.json': JSON.stringify(
+      {
+        version: 1,
+        settings,
+        training: split.train.length,
+        test: split.heldout.length,
+        ...(result ? { before: result.before, after: result.after, trainingAccuracy: result.history } : {}),
+      },
+      null,
+      2,
+    ),
+    ...(result
+      ? {
+          'browser-model.json': JSON.stringify(result.model),
+          'predict.mjs': `import { readFileSync } from 'node:fs';
+const model = JSON.parse(readFileSync(new URL('./browser-model.json',import.meta.url)));
+const values = process.argv.slice(2).map(Number);
+if (values.length !== 4 || values.some(n=>!Number.isInteger(n)||n<0||n>99)) throw Error('Supply four integers from 0 to 99.');
+const dot=(weights,x)=>x.reduce((s,n,i)=>s+n*weights[i],weights[x.length]);
+const x=values.map(n=>n/99*2-1);
+const h=model.hidden.map(w=>Math.tanh(dot(w,x)));
+console.log(dot(model.output,h)>=0?'yes':'no');
+`,
+        }
+      : {}),
+    'START-HERE.md':
+      [
+        '# Distill Pets · Flip Lab',
+        'These generated pairs change one number at a time. Check sample labels and permissions before training. The 80/20 partition keeps both sides together. Keep heldout files out of training.',
+        result
+          ? 'The browser model takes the four numbers from either supported template in their original order. Run `node predict.mjs 9 2 6 4` for an example. Check experiment.json for before and after metrics on these tasks.'
+          : 'Use Train in browser before downloading to also include the JavaScript weights and scores.',
+        'For a separate CPU classifier, read PAIRS.md. No third-party Python packages are needed. Run `python3 pair_lab.py train train-pairs.jsonl --test heldout-pairs.jsonl --out model.json`.',
+        'For local GPT-2 training, read LATENT.md. Run the dependency-free check `python3 latent_lesson.py --data .` first. In examples using ./lesson-data, substitute . when you are in this folder.',
+        'For compatible MLX or Transformers checkpoints, see MLX.md or README.md and set --examples reviewed.jsonl. These are generated examples, not evidence of general model improvement.',
+      ].join('\n\n') + '\n',
   });
 }

@@ -12,7 +12,17 @@ Teach AI models with pixel pets. Build and review datasets, compare prompts on l
 
 ## Get started
 
-### New in 0.10.0 · Transfer Lab
+### New in 0.11.0 · Create datasets and train in Flip Lab
+
+Open **All views → Dataset Garden → Create a dataset**. Bring a spreadsheet, Q/A cards, chat history, notes or a completed task. Grow variants from an approved answer, practice a student mistake or rank alternatives. Check related prompts before exporting training examples and separate tests.
+
+For a quick offline experiment, open **Flip Lab → Train in browser**. Watch the model tackle two arithmetic questions where one changed number reverses the correct answer. Download the training lab to keep the data and model, run a CPU classifier or fine-tune a compatible GPT-2 checkpoint locally.
+
+![A pair of number puzzles and the local training controls in Flip Lab](docs/images/flip-lab.png)
+
+[Choose a dataset recipe](docs/dataset-recipes.md) · [See the phone layout](docs/images/dataset-builder-phone.png) · [CPU training](bridge/PAIRS.md) · [GPT-2 training](bridge/LATENT.md)
+
+### Transfer Lab
 
 Open **All views → Transfer Lab → Try a coding lesson** to see a worked example offline. For your own lesson, choose a teacher, a practice student and the model you want to improve. Mix [ChatGPT, Codex, OpenAI API, OpenRouter and local models](docs/course-providers.md) across roles.
 

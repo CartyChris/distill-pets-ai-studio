@@ -3,7 +3,7 @@ export const STUDIO_VIEWS = Object.freeze([
   ['transfer', 'Transfer Lab', 'AI teach student chatgpt codex openai transfer zip local target bridge skill'],
   ['chat', 'Conversations', 'chat threads messages history'],
   ['memory', 'Memory banks', 'grove attachments knowledge research datasets python local kits lora gguf diffusion weight space dpo'],
-  ['garden', 'Dataset Garden', 'synthetic data teacher nemo mlx safetensors gguf benchmark coach prompt lora qlora dora'],
+  ['garden', 'Dataset Garden', 'create datasets imports chatgpt csv pair flip lab counterfactual latent synthetic data teacher nemo mlx safetensors gguf benchmark coach prompt lora qlora dora'],
   ['academy', 'Distillation Trail', 'tutorial learn beginner guide'],
   ['powers', 'Superpowers', 'workflow automation recipes'],
   ['forge', 'Forge studio', 'mermaid diagram generative ui'],

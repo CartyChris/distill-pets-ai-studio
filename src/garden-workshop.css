@@ -1,0 +1,178 @@
+.gw-columns,
+.gw-choices,
+.gw-launch {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.gw-choices,
+.gw-launch {
+  gap: 10px;
+  align-items: stretch;
+}
+.gw-choices button,
+.gw-launch button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  height: auto;
+  white-space: normal;
+  min-height: 72px;
+  gap: 4px;
+  padding: 14px 16px;
+  line-height: 1.35;
+  border-radius: 16px;
+}
+.gw-choices button span,
+.gw-launch button span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.gw-choices button strong,
+.gw-launch button strong {
+  font-size: 16px;
+}
+.gw-launch button:first-child {
+  background: #174c41;
+  color: #f4ffef;
+  border-color: #174c41;
+}
+.gw-launch button:last-child {
+  background: #473771;
+  color: #fff9fc;
+  border-color: #473771;
+}
+.gw-launch button {
+  position: relative;
+  padding-right: 76px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gw-launch button svg {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translateY(-50%);
+}
+.gw-launch button:hover svg {
+  transform: translateY(-50%) rotate(6deg);
+}
+.gw-kicker {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.gw-columns a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+}
+.gw-columns summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 10px;
+}
+.gw-columns .card,
+.gw-columns .garden-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gw-columns #garden-paste {
+  min-height: 175px;
+}
+.gw-example {
+  background: var(--paper2);
+  border-radius: 15px;
+  padding: 16px;
+  border-left: 4px solid #d47f42;
+}
+.gw-example + .gw-example {
+  border-color: #9376cb;
+}
+.gw-example p {
+  font-size: 18px;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.gw-example mark {
+  background: #f9d995;
+  color: #352c20;
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+.gw-plot {
+  width: 100%;
+  max-height: 140px;
+  color: var(--green);
+}
+.gw-score {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#garden-score {
+  scroll-margin-top: 100px;
+}
+.dataset-garden small {
+  line-height: 1.5;
+}
+.gw-columns input,
+.gw-columns select {
+  max-width: 100%;
+  min-width: 0;
+}
+.gw-columns label {
+  min-width: 0;
+}
+.gw-columns .garden-stack {
+  align-content: start;
+}
+.gw-columns pre {
+  max-height: 21rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .gw-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gw-launch button {
+    padding: 12px 10px;
+    align-content: start;
+  }
+  .gw-launch button svg {
+    display: none;
+  }
+  .gw-choices button {
+    padding: 12px;
+  }
+  .gw-launch button span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 520px) {
+  .gw-launch {
+    gap: 7px;
+  }
+  .gw-launch button strong {
+    font-size: 15px;
+  }
+  .gw-columns textarea,
+  .gw-columns select,
+  .gw-columns input {
+    font-size: 16px;
+  }
+  .gw-choices button strong {
+    font-size: 15px;
+  }
+  .gw-choices button span {
+    font-size: 13px;
+  }
+}

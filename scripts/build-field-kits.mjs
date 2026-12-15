@@ -81,7 +81,7 @@ for (const kind of ['Text', 'Image']) {
         'dry_run',
       );
       run('check_bridge.py');
-      for (const name of ['test_gguf.py', 'test_teacher.py', 'test_mlx.py', 'test_plan_handoff.py']) {
+      for (const name of ['test_gguf.py', 'test_teacher.py', 'test_mlx.py', 'test_plan_handoff.py','test_pair_lab.py','test_latent_lesson.py']) {
         assert.ok(unpacked[name]);
         run(name);
       }

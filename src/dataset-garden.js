@@ -16,6 +16,8 @@ import { contextForDataset } from './memory-workflow.js';
 import { parseLocalModel } from './local-model-id.js';
 import { gardenZip, teacherZip } from './field-kits.js';
 import './dataset-garden.css';
+import { workshop } from './garden-workshop.js';
+import { buildRows } from './garden-tools.js';
 
 const field = (id) => document.getElementById('garden-' + id);
 const steps = { seeds: 'Seeds', teacher: 'Teacher', review: 'Review', pack: 'Export' };
@@ -100,7 +102,11 @@ export function createGarden(d) {
       .join('');
   const area = (id, label, value, max, placeholder = '') =>
     `<label>${label}<textarea id="garden-${id}" maxlength="${max}" placeholder="${h(placeholder)}">${h(value)}</textarea></label>`;
+  const bench = workshop(d, button, go, (text) => {
+    notice = text;
+  });
   function reset() {
+    bench.reset();
     owner = db();
     stage = 'seeds';
     plan = judge = editing = report = null;
@@ -116,12 +122,15 @@ export function createGarden(d) {
   }
   function banner(s) {
     const size = (state) => s.rows.filter((r) => r.decision === state).length;
-    return `<header class="grove-banner garden-hero"><div><span class="eyebrow">The teaching greenhouse</span><h2>${['Plant a question', 'Meet your teacher', 'Pick the best examples', 'Pack your harvest'][Object.keys(steps).indexOf(stage)]}</h2>
-  <p class="garden-counts"><span>${size('pending')} to review</span><span>${size('train')} training</span><span>${size('hold')} held out</span></p></div>
+    return `<header class="grove-banner garden-hero"><div><span class="eyebrow">The teaching greenhouse</span><h2>${stage === 'create' ? 'Create a dataset' : stage === 'flip' ? 'Flip Lab' : ['Plant a question', 'Meet your teacher', 'Pick the best examples', 'Pack your harvest'][Object.keys(steps).indexOf(stage)]}</h2>
+  <p class="garden-counts">${stage === 'flip' ? bench.pairSummary() : `<span>${size('pending')} to review</span><span>${size('train')} training</span><span>${size('hold')} held out</span>`}</p></div>
   <div class="garden-scene" aria-hidden="true">${d.mascot('milo', false, true)}
   <svg viewBox="0 0 32 40" shape-rendering="crispEdges"><path fill="#a1d98d" d="M15 29V14h2v6h3v-3h8v4h-3v2h-8v6zM15 24H9v-2H6v-5h6v2h3z"/><path fill="#ffe4a0" d="M13 2h6v5h5v6h-5v4h-6v-4H8V7h5z"/><path fill="#ec9256" d="M13 7h6v6h-6zM6 27h20v4h-2v7H8v-7H6z"/><path fill="#a3583f" d="M8 31h16v2H8zM22 33h2v5h-2z"/><path fill="#ffca80" d="M6 27h20v2H6zM10 33h2v4h-2z"/></svg>
   ${d.mascot('nova', false, true)}</div></header>
-  <div class="grove-tabs garden-steps" role="group" aria-label="Dataset stages">${Object.entries(steps)
+  <div class="gw-launch">
+  ${button('create', '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 9h38v31H5z" fill="#fee4ac"/><path d="M5 17h38v6H5zm0 12h38v5H5z" fill="#c28955"/><path d="M16 7h4v34h-4z" fill="#88b481"/><path d="M25 5h6v4h-6zm7 4h5v4h-5z" fill="white"/></svg><strong>Create a dataset</strong><span>Files, chats or new examples</span>')}
+  ${button('flip', '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="5" width="27" height="32" rx="6" fill="#f7c98b"/><path fill="#703d2b" d="M9 14h4v6H9zm9 0h4v6h-4zm-5 9h5v3h-5z"/><rect x="21" y="17" width="25" height="28" rx="6" fill="#c8b6ff"/><path fill="#40255d" d="M26 25h4v6h-4zm10 0h4v6h-4zm-6 10h6v3h-6z"/></svg><strong>Flip Lab</strong><span>Train a tiny model offline</span>')}
+  </div><div class="grove-tabs garden-steps"  role="group" aria-label="Dataset stages">${Object.entries(steps)
     .map(([id, name], i) => button(id, `<span>${i + 1}</span> ${name}`, '', `aria-pressed="${stage === id}"`))
     .join('')}</div>`;
   }
@@ -129,17 +138,18 @@ export function createGarden(d) {
     return `<div class="grove-columns"><article class="card"><h3>What should your model learn?</h3>
  ${area('goal', 'Teaching goal', s.goal, 900, 'Explain how bees help apple orchards bear fruit.')}
  ${area('seed', 'Source material', s.seed, 10000, 'Paste notes or bring in a memory bank below.')}
+ <label class="grove-file">Append a text or Markdown file<input id="garden-sourcefile" type="file" accept=".txt,.md,text/plain,text/markdown"></label>
  ${db().banks.length ? `<label>Memory bank<select id="garden-bank">${options(Object.fromEntries(db().banks.map((v) => [v.id, v.name])), null)}</select></label><div class="grove-row">${button('context', 'Append notes')}${button('pairs', 'Review its pairs')}</div>` : ''}
  <p class="help">Only the text you choose goes to a teacher. You’ll see the request before sending.</p>
  <div class="grove-row">${button('teacher', 'Choose a teacher →', 'primary')}${!s.rows.length && !s.goal && !s.seed ? button('starter', 'Try an orchard lesson') : ''}</div></article>
- <div class="garden-stack"><article class="card"><h3>Plan the batch</h3><div class="garden-split"><label>Focus<select id="garden-track">${options({ explain: 'Explain a topic', apply: 'Solve a problem', code: 'Write code' }, s.track)}</select></label>
+ <div class="garden-stack"><article class="card"><h3>Plan the batch</h3><div class="garden-split"><label>Focus<select id="garden-track">${options({ explain: 'Explain a topic', apply: 'Solve a problem', code: 'Write code', variants: 'Vary one example', repair: 'Repair a mistake', extract: 'Source to Q/A', taste: 'Design critique' }, s.track)}</select></label>
  <label>Examples<select id="garden-count">${options(Object.fromEntries([1, 2, 3, 4, 6, 8].map((n) => [n, String(n)])), s.count)}</select></label></div>
  <ol class="garden-samples">${samplePlan(s)
    .map((t) => `<li><span>${t.task}</span><small>${t.level}</small></li>`)
    .join('')}</ol>
  <label class="garden-check"><input type="checkbox" id="garden-preference" ${s.preference ? 'checked' : ''}> Include a rejected answer for DPO</label>
  ${area('rubric', 'Review criteria', s.rubric, 800)}</article>
- <article class="card"><h3>Already have examples?</h3><label class="grove-file">Import JSON, JSONL or CSV<input id="garden-import" type="file" accept=".json,.jsonl,.csv"></label>
+ <article class="card"><h3>Already have examples?</h3><label class="grove-file">Import a dataset<input id="garden-import" type="file" accept=".json,.jsonl,.csv,.tsv,.txt"></label>
  <p class="help">Use prompt and response columns. Add up to 60 pairs. Imported examples always start in review.</p></article></div></div>`;
   }
   function teacher(s) {
@@ -149,14 +159,14 @@ export function createGarden(d) {
     const active = d.getBusy() ? 'disabled' : '';
     const direct = plan?.browser && db().mode !== 'demo' && (!plan.local || d.hasDesktop());
     return `<div class="grove-columns"><article class="card">
- <h3>${judge ? 'Ask for feedback on ' + judge.length + ' examples' : 'Draft ' + s.count + ' examples'}</h3>
+ <h3>${judge ? 'Ask for feedback on ' + judge.length + ' examples' : 'Draft ' + s.count + (s.count === 1 ? ' example' : ' examples')}</h3>
  <label>Teacher connection<select id="garden-provider">${options(Object.fromEntries(Object.entries(TEACHERS).map(([k, v]) => [k, v[0]])), provider)}</select></label>
  ${['openai', 'anthropic'].includes(provider) ? `<label>Full endpoint · optional<input id="garden-endpoint" placeholder="${preset[1]}" value="${h(config.endpoint)}"></label><p class="help">A custom address uses the Python kit. Keep credentials out of the URL.</p>` : ''}
  ${provider === 'custom' ? `<label>Trusted executable path<input id="garden-executable" value="${h(config.executable)}" placeholder="/path/to/teacher"></label>` : ''}
  <label>Model ID<input id="garden-model" autocomplete="off" value="${h(model)}" placeholder="Enter the provider’s model ID" ${['local', 'openrouter'].includes(provider) ? 'list="garden-models"' : ''}></label>
  <datalist id="garden-models">${models.map((m) => `<option value="${h(m.id)}"></option>`).join('')}</datalist>
  ${provider === 'local' ? '<p class="help">Use the desktop app and choose an Ollama or Unsloth Studio model discovered in Settings.</p>' : ''}
- <div class="grove-row">${button('preview', 'Preview request', 'primary', active)}${judge ? button('teacher', 'Back to drafting') : ''}</div>
+ <div class="grove-row">${button('preview', 'Preview request', 'primary', active)}${button('chat', 'Use ChatGPT or paste')}${judge ? button('teacher', 'Back to drafting') : ''}</div>
  <p class="help">${judge ? 'Scores are advice only. You still decide which examples to use.' : 'Pick another teacher later to check the results against your review criteria.'}</p></article>
  <article class="card"><h3>${plan ? 'Check the destination and text' : 'Before you send'}</h3>
  ${
@@ -164,7 +174,10 @@ export function createGarden(d) {
      ? `<p>${h(s.goal || 'Start with a goal in Seeds.')}</p><p class="help">Preview shows the destination and request contents without keys. Nothing has been sent.</p>`
      : `
  <strong>${h(plan.label)} · ${h(plan.settings.model)}</strong>
- <pre id="garden-preview">${h(JSON.stringify(plan.preview, null, 2))}</pre>
+ ${plan.chat ? '' : `<pre id="garden-preview">${h(JSON.stringify(plan.preview, null, 2))}</pre>`}
+ <details ${plan.chat ? 'open' : ''}><summary>Run in ChatGPT or another chat</summary><p>Copy this prompt into a new chat. Check that you may share this material. Paste the returned JSON below.</p>
+ <textarea id="garden-request" readonly>${h(plan.input)}</textarea>${button('copy-request', 'Copy prompt')}
+ ${area('manual', 'Paste the JSON answer', '', 120000)}${button('manual', 'Use this answer')}</details>
  ${
    direct
      ? `${!plan.local ? `<label>API key for this request<input id="garden-key" type="password" autocomplete="off" placeholder="${provider === 'openrouter' && d.getKey() ? 'Use your Settings key' : 'Never saved'}"></label>` : ''}
@@ -175,7 +188,7 @@ export function createGarden(d) {
        : ''
  }
  ${
-   plan.local
+   plan.local || plan.chat
      ? ''
      : `<hr><h3>Run in a terminal</h3><p class="help">Unzip the kit. ${plan.env ? 'Set ' + h(plan.env) + ' in your shell if required. ' : ''}Read TEACHERS.md, check the prompt and confirm its fingerprint. Only run programs you trust.</p>
  ${button('terminal', 'Download teacher kit')}
@@ -189,7 +202,7 @@ export function createGarden(d) {
     const titles = { pending: 'To review', train: 'Training', hold: 'Held out', skip: 'Skipped' };
     return `<article class="card"><div class="grove-row"><h3>Check each answer</h3>${pending.length ? button('judge', 'Ask a reviewer') : ''}${button('add', 'Write a pair')}${button('pack', 'Export →', 'primary')}</div>
  <p class="help">Check each answer against its source. Keep similar questions in the same group so your test stays fair. You can ask a reviewer to score up to eight drafts at a time.</p></article>
- <div class="garden-reviews">${s.rows
+ ${bench.audit()}<div class="garden-reviews">${s.rows
    .map(
      (
        r,
@@ -212,7 +225,9 @@ export function createGarden(d) {
        `data-index="${i}" ${k === 'edit' ? '' : 'aria-pressed="' + (k === r.decision) + '"'}`,
      ),
    )
-   .join('')}</div></article>`,
+   .join(
+     '',
+   )}</div>${r.decision === 'train' ? button('variants', 'Grow variants', '', `data-index="${i}"`) : ''}</article>`,
    )
    .join('')}</div>
  ${!s.rows.length ? '<p>Begin with a pair above, import a dataset or draft examples with a teacher.</p>' : button('clear', 'Clear this batch', '', '')} `;
@@ -246,6 +261,7 @@ export function createGarden(d) {
  }
  <p class="help">Training and evaluation run on your computer. The ZIP contains Python tools and data. Supply your own compatible model.</p>
  ${need ? `<p class="notice">${need}</p>` : ''}<div class="grove-row">${button('download', 'Download reviewed kit', 'primary', need ? 'disabled' : '')}${button('review', 'Review')}</div>
+ ${train.length ? button('data', 'Download dataset only') : ''}
  ${train.length ? button('bank', 'Save training pairs to a private bank') : ''}</article>
  <div class="garden-stack"><article class="card"><h3>Inside your kit</h3><ol class="garden-samples"><li>reviewed.jsonl <small>${train.length} train</small></li><li>heldout.jsonl <small>${held.length} test</small></li></ol>
  <p>${h(tip)}</p><pre>${h(command)}</pre><p class="help">Replace example paths. Add --dry-run to the first command to check inputs first. Pending and skipped rows stay here.</p></article>
@@ -254,7 +270,7 @@ export function createGarden(d) {
   function view() {
     if (owner !== db()) reset();
     const s = lab();
-    return `<section class="grove dataset-garden">${banner(s)}${notice ? `<div class="notice" role="status">${h(notice)}</div>` : ''}${controller ? `<article class="card" aria-live="polite">Waiting for ${h(plan.label)}…${b('stop', 'Stop')}</article>` : { seeds, teacher, review, pack }[stage](s)}</section>`;
+    return `<section class="grove dataset-garden">${banner(s)}${notice ? `<div class="notice" role="status">${h(notice)}</div>` : ''}${controller ? `<article class="card" aria-live="polite">Waiting for ${h(plan.label)}…${b('stop', 'Stop')}</article>` : { seeds, teacher, review, pack, create: bench.starts, flip: bench.pairView }[stage](s)}</section>`;
   }
   function go(next) {
     stage = next;
@@ -267,7 +283,11 @@ export function createGarden(d) {
       applyJudgment(judge, text);
       notice = 'Feedback added. Decide which examples to keep.';
     } else {
-      const rows = parseBatch(text, plan.label + ' · ' + plan.settings.model, lab().preference);
+      const rows = parseBatch(
+        text,
+        plan.chat ? 'Pasted teacher reply' : plan.label + ' · ' + plan.settings.model,
+        lab().preference,
+      );
       if (rows.length !== lab().count)
         throw Error(
           'Expected ' +
@@ -276,6 +296,11 @@ export function createGarden(d) {
             rows.length +
             '. Check the output or try a smaller batch.',
         );
+      if (['variants', 'repair'].includes(lab().track)) {
+        const group = lab().seedGroup || 'seed-' + crypto.randomUUID();
+        lab().seedGroup = group;
+        for (const row of rows) row.group = group;
+      }
       appendRows(lab(), rows);
       notice = 'Added ' + rows.length + ' examples for review.';
     }
@@ -363,7 +388,14 @@ export function createGarden(d) {
       if (workspace !== db() || d.getBusy() || plan !== current)
         throw Error('Workspace changed. Choose the file again.');
       notice = '';
-      if (id === 'return') {
+      if (id === 'sourcefile') {
+        const source = [lab().seed, raw.trim()].filter(Boolean).join('\n');
+        if (!raw.trim() || source.length > 10000)
+          throw Error('Use non-empty notes that fit the remaining 10,000 character source limit.');
+        delete lab().seedGroup;
+        lab().seed = source;
+        notice = 'Notes added locally. Preview before sharing.';
+      } else if (id === 'return') {
         const response = JSON.parse(raw);
         if (
           !plan ||
@@ -377,9 +409,11 @@ export function createGarden(d) {
         receive(response.text);
       } else if (id === 'report') report = reportView(raw);
       else {
-        const result = importMemoryBank(file.name, raw);
-        importPairs(result.bank);
-        if (result.warnings.length) notice += ' ' + result.warnings.join(' ');
+        if (/\.json$/i.test(file.name) && Array.isArray(JSON.parse(raw)?.entries)) {
+          const result = importMemoryBank(file.name, raw);
+          importPairs(result.bank);
+          if (result.warnings.length) notice += ' ' + result.warnings.join(' ');
+        } else bench.add(buildRows(raw, file.name));
       }
       save();
       render();
@@ -395,15 +429,62 @@ export function createGarden(d) {
  ${area('edit-rejected', 'Rejected answer · optional', item.rejected || '', 4000)}
  <p class="help">Saving sends this example back for review.</p>${button('save-edit', 'Save for review', 'primary')}</div>`);
   }
-  function action(key, data) {
+  async function action(key, data) {
     if (d.getBusy()) return toast('Finish or stop the current operation first.');
     const s = lab(),
       i = Number(data.index),
       row = s.rows[i];
     try {
       notice = '';
-      if (Object.hasOwn(steps, key)) go(key);
-      else if (key === 'starter') {
+      if (
+        [
+          'create',
+          'flip',
+          'template',
+          'parse',
+          'try-paste',
+          'reuse',
+          'suggest',
+          'apply',
+          'data',
+          'next',
+          'yes',
+          'no',
+          'fit',
+          'fresh',
+          'pairkit',
+          'collect',
+          'remove',
+        ].includes(key) ||
+        key.startsWith('recipe-')
+      )
+        return await bench.action(key);
+      if (key === 'copy-request') {
+        if (!plan) return;
+        try {
+          await navigator.clipboard.writeText(plan.input);
+          toast('Prompt copied.');
+        } catch {
+          field('request')?.select();
+          toast('Select Copy on your device.');
+        }
+        return;
+      }
+      if (key === 'manual') receive(field('manual').value);
+      else if (Object.hasOwn(steps, key)) go(key);
+      else if (key === 'variants') {
+        if (row?.decision !== 'train') throw Error('Choose a reviewed training example.');
+        const seed = JSON.stringify({ prompt: row.prompt, response: row.response });
+        if (seed.length > 10000) throw Error('Shorten the example before expanding it.');
+        row.group ||= 'seed-' + crypto.randomUUID();
+        s.seedGroup = row.group;
+        s.seed = seed;
+        s.track = 'variants';
+        s.preference = false;
+        if (!s.goal) s.goal = 'Create distinct practice examples of the same skill.';
+        go('seeds');
+        notice = 'The selected example is now the source. Variants stay in the same split as their parent.';
+      } else if (key === 'starter') {
         if (s.rows.length || s.goal || s.seed)
           throw Error('Start with an empty batch for the orchard lesson.');
         s.goal = 'Explain apple pollination to a young gardener.';
@@ -422,8 +503,16 @@ export function createGarden(d) {
         else {
           const value = [s.seed, contextForDataset(bank, s.goal)].filter(Boolean).join('\n');
           if (value.length > 10000) throw Error('Shorten the source material first.');
+          delete s.seedGroup;
           s.seed = value;
         }
+      } else if (key === 'chat') {
+        plan = {
+          input: seedBrief(s, judge),
+          label: 'Manual chat',
+          chat: true,
+          settings: { model: 'Choose the model in your chat' },
+        };
       } else if (key === 'preview') {
         plan = teacherPlan(config, seedBrief(s, judge));
       } else if (key === 'send') return send();
@@ -440,6 +529,7 @@ export function createGarden(d) {
           response: field('edit-response').value.trim(),
           source: editing < 0 ? 'Handwritten' : s.rows[editing].source + ' · edited',
         };
+        if (editing >= 0 && s.rows[editing].group) next.group = s.rows[editing].group;
         const rejected = field('edit-rejected').value.trim();
         if (rejected) next.rejected = rejected;
         if (issueFor(next)) throw Error(issueFor(next));
@@ -499,6 +589,7 @@ export function createGarden(d) {
       save();
       render();
       if (key === 'preview') field('preview')?.scrollIntoView({ block: 'nearest' });
+      if (key === 'chat') field('request')?.scrollIntoView({ block: 'center' });
     } catch (error) {
       toast(error.message);
     }
@@ -507,6 +598,7 @@ export function createGarden(d) {
     if (!el.id?.startsWith('garden-')) return false;
     const id = el.id.slice(7);
     if (['goal', 'seed', 'original', 'candidate', 'alternative', 'rubric'].includes(id)) {
+      if (id === 'seed' && el.value !== lab().seed) delete lab().seedGroup;
       lab()[id] = el.value;
       if (['original', 'alternative'].includes(id)) {
         const commands = document.querySelector('.dataset-garden .garden-stack pre');
@@ -526,7 +618,8 @@ export function createGarden(d) {
   function change(el) {
     if (!input(el)) return false;
     const id = el.id.slice(7);
-    if (['import', 'return', 'report'].includes(id)) {
+    if (bench.change(id, el)) return true;
+    if (['import', 'return', 'report', 'sourcefile'].includes(id)) {
       void loadFile(id, el.files[0]);
       el.value = '';
       return true;

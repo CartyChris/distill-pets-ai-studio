@@ -23,8 +23,32 @@ const norm = (s) =>
     .replace(/[\u200B-\u200D\uFEFF]/gu, '')
     .trim()
     .replace(/\s+/g, ' ');
-const promptKey = (s) => norm(s).replace(/[\p{P}\s]+$/gu, '') || norm(s);
+export const promptKey = (s) => norm(s).replace(/[\p{P}\s]+$/gu, '') || norm(s);
 export const tracks = {
+  repair: [
+    'Diagnose a student mistake and repair it',
+    'Test the same weakness on new facts',
+    'Explain a boundary condition',
+    'Challenge a plausible shortcut',
+  ],
+  extract: [
+    'Answer a question grounded in a source passage',
+    'Extract a fact as valid JSON',
+    'Decline an unsupported claim',
+    'Reconcile two related facts',
+  ],
+  variants: [
+    'Simplify the seed task',
+    'Vary one constraint and update the answer',
+    'Design a harder version',
+    'Apply the same skill in a new context',
+  ],
+  taste: [
+    'Critique visual hierarchy',
+    'Improve a mobile layout',
+    'Fix contrast and legibility',
+    'Compare two design tradeoffs',
+  ],
   explain: ['Plain-language explanation', 'Concrete example', 'Boundary case', 'Common misconception'],
   apply: ['A practical scenario', 'Compare two choices', 'Find an error', 'Ask for missing information'],
   code: ['Implementation', 'An edge case', 'A debugging task', 'A test case'],
@@ -40,6 +64,7 @@ export function cleanGarden(raw) {
           source: trim(r.source, 240),
           decision: ['train', 'hold', 'skip'].includes(r.decision) ? r.decision : 'pending',
         };
+        if (typeof r.group === 'string' && r.group.trim()) row.group = trim(r.group.trim(), 240);
         if (r.rejected) row.rejected = trim(r.rejected, 4000);
         if (
           row.prompt !== r.prompt ||
@@ -57,6 +82,7 @@ export function cleanGarden(raw) {
   return {
     goal: trim(s.goal, 900),
     seed: trim(s.seed, 10000),
+    ...(typeof s.seedGroup === 'string' && s.seedGroup ? { seedGroup: trim(s.seedGroup, 240) } : {}),
     track: Object.hasOwn(tracks, s.track) ? s.track : 'explain',
     count: [1, 2, 3, 4, 6, 8].includes(s.count) ? s.count : 3,
     preference: s.preference === true,
@@ -100,8 +126,15 @@ export function splitRows(lab) {
     heldout = [],
     log = [],
     keys = new Set();
+  const families = new Map();
   for (const row of lab.rows) {
     if (!['train', 'hold'].includes(row.decision)) continue;
+    if (row.group) {
+      const group = row.group.trim();
+      if (families.has(group) && families.get(group) !== row.decision)
+        throw Error('Keep every example from this family together in training or holdout.');
+      families.set(group, row.decision);
+    }
     const error = issueFor(row);
     if (error) throw Error(error);
     const key = promptKey(row.prompt);
@@ -110,7 +143,13 @@ export function splitRows(lab) {
     const example = { prompt: row.prompt.trim(), response: row.response.trim() };
     if (row.rejected && row.decision === 'train') example.rejected = row.rejected.trim();
     const group = row.decision === 'train' ? train : heldout;
-    log.push({ split: row.decision, index: group.length, source: row.source, review: row.review || null });
+    log.push({
+      split: row.decision,
+      index: group.length,
+      source: row.source,
+      ...(row.group ? { group: row.group } : {}),
+      review: row.review || null,
+    });
     group.push(example);
   }
   return { train, heldout, log };
@@ -179,6 +218,8 @@ export function seedBrief(lab, judgeRows = null) {
       JSON.stringify({ ...info, examples }, null, 2)
     );
   }
+  if (['repair', 'extract', 'variants'].includes(lab.track) && !lab.seed.trim())
+    throw Error('Add the source passage, example or development mistake in Seeds.');
   return (
     `Write one distinct self-contained training pair per assignment, in order. ${rule} If you cannot ground the examples return []. Return only a JSON array of objects with string fields prompt and response${lab.preference ? ' and rejected (a plausible but clearly inferior answer)' : ''}. Keep prompts below 1,500 characters and answers under 4,000.\n` +
     JSON.stringify({ ...info, assignments: samplePlan(lab) }, null, 2)
