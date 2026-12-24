@@ -106,3 +106,49 @@ export function drawPlayProps(ctx, activity, elapsed, motion, foreground = false
   }
   ctx.restore();
 }
+
+export const PAW_CUES = Object.freeze([
+  { id: 'flower', glyph: '✿', label: 'Flower' },
+  { id: 'leaf', glyph: '❧', label: 'Leaf' },
+  { id: 'star', glyph: '✦', label: 'Star' },
+  { id: 'moon', glyph: '☾', label: 'Moon' },
+]);
+
+export function createPawPatterns(random = Math.random) {
+  let phase = 'idle';
+  let pattern = [];
+  let entered = 0;
+  let best = 0;
+
+  const cue = () => PAW_CUES[Math.floor(random() * PAW_CUES.length)].id;
+  function act(action) {
+    if (action === 'start' && ['idle', 'done'].includes(phase)) {
+      pattern = Array.from({ length: 3 }, cue);
+      phase = 'show';
+    } else if (action === 'next' && phase === 'clear') {
+      pattern.push(cue());
+      phase = 'show';
+    } else if (action === 'retry' && phase === 'miss') {
+      phase = 'show';
+    } else if (action === 'hide' && phase === 'show') {
+      entered = 0;
+      phase = 'guess';
+    } else if (phase === 'guess' && PAW_CUES.some(item => item.id === action)) {
+      if (action !== pattern[entered]) {
+        phase = 'miss';
+      } else if (++entered === pattern.length) {
+        best = Math.max(best, pattern.length);
+        phase = pattern.length === 6 ? 'done' : 'clear';
+      }
+    }
+    return status();
+  }
+
+  function status() {
+    return {
+      phase, length: pattern.length, entered, best,
+      pattern: phase === 'show' ? [...pattern] : [],
+    };
+  }
+  return { act, status };
+}

@@ -44,6 +44,22 @@ export function createNPCChat(d) {
   const state = () => d.getDB().npcConversations;
   const button = (command, text, attrs = '', cls = '') =>
     `<button type="button" class="${cls}" data-npc-command="${command}" ${attrs}>${text}</button>`;
+  const bookKey = 'distill-wilds-passport-v1';
+  const guides = Object.keys(NPC_CHARACTERS);
+  let stamps = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(bookKey));
+    if (Array.isArray(saved)) stamps = new Set(guides.filter(id => saved.includes(id)));
+  } catch { /* Session only. */ }
+  function passport(s) {
+    const next = guides.find(id => !stamps.has(id));
+    return `<aside class="npc-passport" aria-label="Field passport">
+      <div><strong>${s.earned ? 'Stamp earned' : next ? 'Field passport' : 'Wilds graduate'}</strong><b>${stamps.size} / ${guides.length}</b></div>
+      <div aria-hidden="true">${guides.map(id => `<span class="${stamps.has(id) ? 'collected' : ''}" style="--ink:${NPC_CHARACTERS[id].color}">${stamps.has(id) ? '★' : '·'}</span>`).join('')}</div>
+      <small>${next ? stamps.has(s.id) ? 'Next guide · ' + h(NPC_CHARACTERS[next].title) : 'Finish a field exercise to collect this guide’s stamp.' : 'All guides visited! Review your lesson deck in Dataset Garden.'}</small>
+      ${stamps.size && d.download ? button('deck', 'Save lesson deck') : ''}
+    </aside>`;
+  }
   let session;
   let working;
   const panel = () => dialog.querySelector('.npc-chat');
@@ -98,6 +114,7 @@ export function createNPCChat(d) {
       <p class="npc-status" role="status">${h(s.status)}</p>
       ${s.confirmClear ? `<div class="npc-clear"><p>Remove saved exchanges for this pet and model from this character’s chat?</p><div class="npc-actions">${button('confirm-clear', 'Remove saved exchanges')}${button('keep', 'Keep them')}</div></div>` : ''}
     ` : `
+      ${passport(s)}
       <div class="npc-feed" aria-label="Trail conversation" tabindex="0" role="log" aria-live="off">
         ${speech(character.title, character.greeting)}
         ${s.trail.map(([question, reply]) => speech('You', question, 'npc-player') + speech(character.title, reply)).join('')}
@@ -232,6 +249,14 @@ export function createNPCChat(d) {
       d.download(`wilds-${s.id}-conversation.jsonl`, lines.join('\n') + '\n', 'application/x-ndjson');
       return;
     }
+    if (command === 'deck') {
+      const rows = guides.filter(id => stamps.has(id)).map(id => {
+        const guide = NPC_CHARACTERS[id];
+        return JSON.stringify({ prompt: guide.topic, response: guide.tip, source: guide.title });
+      });
+      if (rows.length) d.download('wilds-lesson-deck.jsonl', rows.join('\n') + '\n', 'application/x-ndjson');
+      return;
+    }
     if (command === 'export-trail') {
       const lines = [c.title, '', `${c.title}: ${c.greeting}`, ...s.trail.flatMap(([question, reply]) =>
         ['', `You: ${question}`, `${c.title}: ${reply}`])];
@@ -252,9 +277,13 @@ export function createNPCChat(d) {
     } else if (command === 'choice') {
       const choice = c.choices[Number(control.dataset.choice)];
       if (!choice) return;
+      s.earned = !stamps.has(s.id);
+      stamps.add(s.id);
+      try { localStorage.setItem(bookKey, JSON.stringify([...stamps])); } catch { /* Session only. */ }
       s.trail.push(choice);
       s.step = 'done';
     } else if (command === 'again') {
+      s.earned = false;
       s.step = 'intro';
       s.trail = [];
     } else if (command === 'live') {

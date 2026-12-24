@@ -12,6 +12,12 @@ Teach AI models with pixel pets. Build and review datasets, compare prompts on l
 
 ## Get started
 
+### New in 0.12.0 · Field passport
+
+In **Open World**, talk to each of the seven guides and finish their field exercises. Collect stamps in this browser, then choose **Save lesson deck** to bring the unlocked questions and tips into Dataset Garden for review. Your private chats stay out of the deck.
+
+Try **Paw Patterns** in Play, visit the changing Wilds scenery, or challenge yourself in **Dataset Garden → Flip Lab**. All three work offline in the standalone edition.
+
 ### New in 0.11.0 · Create datasets and train in Flip Lab
 
 Open **All views → Dataset Garden → Create a dataset**. Bring a spreadsheet, Q/A cards, chat history, notes or a completed task. Grow variants from an approved answer, practice a student mistake or rank alternatives. Check related prompts before exporting training examples and separate tests.

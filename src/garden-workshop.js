@@ -1,9 +1,10 @@
-import { makePairs, predict, trainPairs } from './pair-engine.js';
+import { makePairs, trainPairs } from './pair-engine.js';
 import { pairZip } from './field-kits.js';
 import { templateRows, buildRows, fromWorkspace, proposedReview, datasetZip } from './garden-tools.js';
 import { appendRows, splitRows } from './dataset-engine.js';
 import './garden-workshop.css';
 
+const practiceRounds = 5;
 const field = (id) => document.getElementById('garden-' + id);
 const percent = (x) => (100 * x).toFixed(1) + '%';
 const trainingGoals = {
@@ -40,7 +41,9 @@ export function workshop(d, button, go, setNotice) {
     split,
     result,
     index,
-    guess;
+    guesses,
+    correct,
+    practiceStart;
   const lab = () => d.getDB().garden;
   function reset() {
     owner = lab();
@@ -53,8 +56,13 @@ export function workshop(d, button, go, setNotice) {
   function resetPairs() {
     split = makePairs(settings);
     result = null;
+    practiceStart = 0;
+    resetRound();
+  }
+  function resetRound() {
     index = 0;
-    guess = null;
+    guesses = [];
+    correct = 0;
   }
   function open(stage) {
     if (owner !== lab()) reset();
@@ -138,22 +146,39 @@ a meerkat,an underground burrow</textarea></label>${button('template', 'Build fr
  }
  ${lastCode ? button('remove', 'Delete stored plugin draft') : ''}</article>`;
   }
+  const practicePair = () => split.train[(practiceStart + index) % split.train.length];
+  function explain(item, family) {
+    const [a, b, c, d] = item.prompt.match(/\d+/g).map(Number);
+    const left = family === 'race' ? a + b : a + b - c;
+    const right = family === 'race' ? c + d : d;
+    const comparison = left > right ? '>' : left === right ? '=' : '<';
+    return family === 'race'
+      ? `Red: ${a} + ${b} = ${left}. Blue: ${c} + ${d} = ${right}. ${left} ${comparison} ${right}.`
+      : `${a} + ${b} − ${c} = ${left}. ${left} ${comparison} ${right}.`;
+  }
   function pairView() {
-    const pool = result ? split.heldout : split.train;
-    const pair = pool[index % pool.length];
-    const reveal = guess !== null || result;
-    const example = (item, label, other) =>
+    const pair = practicePair();
+    const reveal = guesses.length === 2;
+    const finished = reveal && index === practiceRounds - 1;
+    const student = h(d.getDB().agents?.nova?.name || 'Nova');
+    const completed = index + Number(reveal);
+    const roundCorrect = guesses[0] === pair.a.label && guesses[1] === pair.b.label;
+    const example = (item, label, other, position) =>
       `<div class="gw-example"><span class="gw-kicker">Question ${label}</span><p>${item.prompt
         .split(' ')
         .map((word, i) => (other.prompt.split(' ')[i] === word ? h(word) : '<mark>' + h(word) + '</mark>'))
-        .join(
-          ' ',
-        )}</p>${reveal ? `<strong>Correct · ${item.label}</strong>${result ? ' &nbsp; Model · ' + predict(result.model, item.prompt) : ''}` : ''}</div>`;
+        .join(' ')}</p>
+        ${reveal ? `<strong>Answer · ${item.label}</strong><small>${explain(item, pair.family)}</small>` : ''}
+        ${guesses[position] ? `<small>Your pick · ${guesses[position]}</small>` : ''}</div>`;
+    const question = guesses.length === 0 ? 'A' : 'B';
     return `<div class="gw-columns"><div class="garden-stack">
- <article class="card gw-lab"><div class="grove-row"><span class="gw-kicker">${result ? 'Held-out test' : 'Practice'} · ${(index % pool.length) + 1} / ${pool.length}</span>${button('next', 'Next pair →')}</div>
- <h3>One number changes. Does your answer?</h3>
- ${example(pair.a, 'A', pair.b)}${example(pair.b, 'B', pair.a)}
- ${!reveal ? `<div class="grove-row">${button('yes', 'A is yes')}${button('no', 'A is no')}</div>` : result ? '' : `<strong>${guess === pair.a.label ? 'You spotted it!' : 'Try another pair.'} The answer flips when the total crosses the threshold.</strong>`}
+ <article class="card gw-lab"><div class="gw-practice-header"><span class="gw-kicker">Practice with ${student}</span><span>Pair ${index + 1} of ${practiceRounds} · Score ${correct}/${completed}</span></div>
+ <h3>One number changes. What happens to the answer?</h3>
+ ${example(pair.a, 'A', pair.b, 0)}${example(pair.b, 'B', pair.a, 1)}
+ ${reveal
+   ? `<p class="gw-practice-feedback" tabindex="-1" role="status" id="garden-practice-feedback">${roundCorrect ? 'Both answers correct. +1 point!' : 'Check the totals above. Both answers must be correct to earn a point.'}${finished ? ` Round complete. You solved ${correct} of ${practiceRounds} pairs.` : ''}</p>
+     ${button('next', finished ? 'Play again' : 'Next pair →', 'primary')}`
+   : `<div class="grove-row" role="group" aria-label="Predict question ${question}">${button('yes', `${question} is yes`)}${button('no', `${question} is no`)}</div>`}
  </article>
  ${result ? score() : ''}</div>
  <div class="garden-stack"><article class="card"><span class="gw-kicker">On this device · No API key</span><h3>Train a tiny network</h3>
@@ -229,13 +254,19 @@ a meerkat,an underground burrow</textarea></label>${button('template', 'Build fr
       d.download('Garden-data.zip', datasetZip(s), 'application/zip');
       return;
     } else if (key === 'next') {
+      if (guesses.length !== 2) return;
       index++;
-      guess = null;
-    } else if (key === 'yes' || key === 'no') guess = key;
-    else if (key === 'fit') {
+      if (index === practiceRounds) {
+        practiceStart = (practiceStart + practiceRounds) % split.train.length;
+        resetRound();
+      } else guesses = [];
+    } else if (key === 'yes' || key === 'no') {
+      if (guesses.length === 2) return;
+      guesses.push(key);
+      const { a, b } = practicePair();
+      if (guesses[0] === a.label && guesses[1] === b.label) correct++;
+    } else if (key === 'fit') {
       result = trainPairs(split);
-      index = 0;
-      guess = null;
     } else if (key === 'fresh') {
       settings.seed = (crypto.getRandomValues(new Uint32Array(1))[0] % 999999) + 1;
       resetPairs();
@@ -262,6 +293,9 @@ a meerkat,an underground burrow</textarea></label>${button('template', 'Build fr
     } else return false;
     d.save();
     d.render();
+    if (key === 'yes' || key === 'no')
+      (field('practice-feedback') || document.querySelector('[data-action="garden-yes"]'))?.focus();
+    if (key === 'next') document.querySelector('[data-action="garden-yes"]')?.focus();
     if (key === 'fit') field('score')?.scrollIntoView({ block: 'center' });
     if (key === 'fresh' || key === 'next')
       document.querySelector('.gw-lab')?.scrollIntoView({ block: 'center' });

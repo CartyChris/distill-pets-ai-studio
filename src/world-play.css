@@ -103,3 +103,30 @@
   .playbook-flower, .play-status-flower, .world-moment-toast { animation:none; }
   .playbook-activity { transition:none; }
 }
+
+.paw-patterns {
+  display:grid;
+  gap:12px;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--paper2);
+}
+.paw-pattern-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+.paw-pattern-heading h3 { font-size:17px; }
+.paw-pattern-heading span, .paw-pattern-message { color:var(--muted); font-size:12px; line-height:1.5; }
+.paw-pattern-sequence, .paw-pattern-cues { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0; padding:0; list-style:none; }
+.paw-pattern-cues { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.paw-pattern-sign, .adventure .paw-pattern-cues button {
+  display:grid;
+  place-items:center;
+  min-width:0;
+  gap:3px;
+  padding:6px 2px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  font-size:11px;
+  line-height:1.3;
+}
+.paw-pattern-sign span, .paw-pattern-cues button span { font-size:23px; }
+.paw-patterns > button { justify-self:start; }

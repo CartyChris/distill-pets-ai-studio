@@ -83,6 +83,7 @@ try {
     await modal.getByRole('log').getByText(character.challenge, { exact: true }).waitFor();
     await modal.getByRole('button', { name: character.choices[0][0], exact: true }).click();
     await modal.getByRole('log').getByText(character.choices[0][1], { exact: true }).waitFor();
+    await modal.getByText('Stamp earned', {exact:true}).waitFor();
     if (character === NPC_CHARACTERS.reviewer) {
       const [file] = await Promise.all([
         page.waitForEvent('download'), modal.getByRole('button', { name: 'Download trail chat' }).click(),
@@ -102,6 +103,11 @@ try {
   }
 
   await talk(NPC_CHARACTERS.reviewer.title).click();
+  await modal.getByText('7 / 7', {exact:true}).waitFor();
+  const [cards] = await Promise.all([page.waitForEvent('download'), modal.getByRole('button',{name:'Save lesson deck'}).click()]);
+  const deck = (await readFile(await cards.path(),'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(deck.length,7);
+  assert.equal(deck[0].response,NPC_CHARACTERS.reviewer.tip);
   await ai();
   assert.equal(await modal.getByRole('button', { name: 'Send to OpenRouter' }).isDisabled(), true);
   await close();

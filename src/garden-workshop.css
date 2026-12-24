@@ -176,3 +176,22 @@
     font-size: 13px;
   }
 }
+.gw-practice-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.gw-practice-header > :last-child {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.gw-example small {
+  display: block;
+  margin-top: 4px;
+}
+.gw-practice-feedback {
+  margin: 0;
+  font-weight: 650;
+}

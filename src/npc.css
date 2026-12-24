@@ -106,3 +106,12 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.npc-passport { display:grid; gap:6px; margin-bottom:12px; padding:12px 14px; border:1px dashed var(--npc-border); border-radius:16px; background:var(--npc-surface); }
+.npc-passport div { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.npc-passport span { display:grid; place-items:center; width:min(8vw,34px); aspect-ratio:1; border:1px dashed var(--npc-border); border-radius:50%; font-size:19px; }
+.npc-passport .collected { background:var(--ink); color:#38342d; border:2px solid #fff9; box-shadow:0 2px 0 #44321b22; }
+@media (prefers-reduced-motion:no-preference) {
+ .npc-passport .collected { animation:passport-stamp .3s ease-out; }
+ @keyframes passport-stamp { from { transform:scale(1.24) rotate(-15deg); opacity:.35 } }
+}
