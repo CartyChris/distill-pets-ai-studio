@@ -55,6 +55,17 @@ Tests may write screenshots and reports under `tests/`; generated artifacts are
 excluded from source control.
 
 
+## Dataset health and navigation 0.13
+
+`tests/dataset-health.mjs` runs with `npm run test:features`. It checks each dataset
+warning against a passing and a failing example, confirms that the exported record
+never repeats example text, and proves that every screen stays in the sidebar groups
+and the phone dock.
+
+`APP_URL=http://127.0.0.1:3000 node tests/studio-navigation-browser.mjs` covers dock
+stars, the Back button, scroll memory, one-at-a-time review, undo, keyboard review and
+taps made while the Open World engine is still loading.
+
 ## Teaching Workshop 0.3
 
 `npm run test:features` includes the bounded teacher/student pipeline and

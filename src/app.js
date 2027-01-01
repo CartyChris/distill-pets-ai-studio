@@ -27,11 +27,17 @@ import { createForge, cleanForge } from './forge.js';
 import './forge.css';
 import { cleanTeaching, createTeaching, teachingRowPrompts } from './teaching.js';
 import './teaching.css';
-import { STUDIO_VIEWS, connectViewDirectory } from './view-directory.js';
+import { DOCK_LABELS, STUDIO_VIEWS, VIEW_GROUPS, VIEW_HINTS, DOCK_LIMIT, cleanDock, connectViewDirectory, dockOrder, isView } from './view-directory.js';
+import { warmWorld } from './world-loader.js';
 import './view-directory.css';
 import { parseLocalModel } from './local-model-id.js';
 import { createDesktopSettings } from './desktop-settings.js';
-import bundledCatalog from './catalog.json';
+let catalogDate = '';
+const loadBundledCatalog = async () => {
+  const { default: saved } = await import('./catalog.json');
+  catalogDate = saved.updated;
+  return saved.models;
+};
 
 const $ = id => document.getElementById(id);
 const escape = value =>
@@ -108,6 +114,7 @@ const DEFAULTS = () => ({
   npcConversations: cleanNPCConversations(null),
   appearance: cleanAppearance(null),
   drafts: { task: '', fresh: '' },
+  dock: cleanDock(null),
 });
 let catalogSource = 'live';
 const desktop = globalThis.distillDesktop;
@@ -120,7 +127,12 @@ try {
 } catch {
   storageFailed = true;
 }
-let page = document.documentElement.hasAttribute('data-lesson-inbox') ? 'transfer' : 'workspace',
+const viewFromAddress = () => {
+  const id = location.hash.replace(/^#\/?/, '');
+  return isView(id) ? id : '';
+};
+let page = document.documentElement.hasAttribute('data-lesson-inbox') ? 'transfer' : viewFromAddress() || 'workspace',
+  shownPage = '',
   selectedTask = null,
   key = '',
   models = [],
@@ -156,6 +168,14 @@ const ICONS = {
   settings:
     '<path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>',
   code: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3"/>',
+  chat: '<path d="M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12h5"/>',
+  lab: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/>',
+  powers: '<path d="M13 2 5 13h6l-1 9 9-12h-6Z"/>',
+  forge: '<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v9H14M10 6h7.5v9"/>',
+  teaching: '<path d="M3 4h18v12H3ZM8 20l4-4 4 4M7 8h6M7 11h4"/>',
+  adventure: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/>',
+  pin: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8Z"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   live: '<circle cx="12" cy="12" r="3"/><path d="M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8"/>',
   research:
     '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/>',
@@ -168,8 +188,6 @@ const ICONS = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
 };
 function icon(name) {
-  if(name==='chat')name='live';
-  if(name==='lab')name='lessons';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.spark}</svg>`;
 }
 function mascot(id, large = false, forcePixel = false) {
@@ -205,28 +223,40 @@ function activeTask() {
 function button(action, label, cls = '', attrs = '') {
   return `<button data-action="${action}" class="${cls}" ${attrs}>${label}</button>`;
 }
+const VIEW_LABELS = Object.fromEntries(STUDIO_VIEWS);
+function viewButton(id, mobile = false) {
+  const label = VIEW_LABELS[id];
+  return button(
+    'page',
+    `${icon(id)}<span>${(mobile === 'dock' && DOCK_LABELS[id]) || label}</span>${!mobile && id === 'lessons' ? `<span class="count">${db.lessons.length}</span>` : ''}`,
+    page === id ? 'active' : '',
+    `data-page="${id}" aria-label="${label}" ${page === id ? 'aria-current="page"' : ''}`
+  );
+}
 function navigation(mobile = false) {
-  return `<nav class="${mobile ? 'mobile-nav' : ''}" aria-label="${mobile ? 'Mobile' : 'Main'} navigation">${STUDIO_VIEWS
-    .map(([id, label]) =>
-      button(
-        'page',
-        `${icon(id)}<span>${label}</span>${!mobile && id === 'lessons' ? `<span class="count">${db.lessons.length}</span>` : ''}`,
-        page === id ? 'active' : '',
-        `data-page="${id}" aria-label="${label}" ${page === id ? 'aria-current="page"' : ''}`
-      )
-    )
-    .join('')}</nav>`;
+  const views = mobile
+    ? dockOrder(db.dock).map(id => viewButton(id, 'dock')).join('') + button('views', `${icon('more')}<span>More</span>`, 'dock-more', 'aria-label="More views"')
+    : VIEW_GROUPS.map(([title, ids]) => `<div class="nav-group" role="group" aria-label="${title}"><span class="nav-title" aria-hidden="true">${title}</span>${ids.map(id => viewButton(id)).join('')}</div>`).join('');
+  return `<nav class="${mobile ? 'mobile-nav' : ''}" aria-label="${mobile ? 'Mobile' : 'Main'} navigation">${views}</nav>`;
+}
+function viewPicker() {
+  return `<nav aria-label="All screens">${VIEW_GROUPS.map(([title, ids]) => `<section class="view-group" aria-label="${title}"><h3>${title}</h3><div class="view-grid">${ids.map(id => {
+    const pinned = db.dock.includes(id);
+    return `<div class="view-card" data-hint="${VIEW_HINTS[id]}">${viewButton(id, true)}${button('dock-pin', icon('pin'), 'dock-pin', `data-view="${id}" aria-pressed="${pinned}" aria-label="Keep ${VIEW_LABELS[id]} in the phone dock"`)}</div>`;
+  }).join('')}</div></section>`).join('')}</nav>`;
 }
 function render() {
   if(typeof conversations !== 'undefined')conversations.beforeRender();
   document.documentElement.dataset.theme = db.theme;
   applyAppearance(db.appearance);
   document.body.classList.toggle('world-immersive', page === 'adventure');
-  if (page === 'adventure' && root.querySelector('#adventure-root')) { adventure.refresh(); return; }
+  if (page === 'adventure' && root.querySelector('#adventure-root')) { if (page !== shownPage) openedPage(); adventure.refresh(); return; }
   if (page !== 'adventure' && typeof adventure !== 'undefined') adventure.destroy();
   const focused = document.activeElement;
   const focusState = focused?.id && root.contains(focused) ? { id: focused.id, start: focused.selectionStart, end: focused.selectionEnd } : null;
+  const focusedPage = focused?.dataset?.page && root.contains(focused) ? (focused.closest('.mobile-nav') ? '.mobile-nav' : focused.closest('.sidebar') ? '.sidebar' : '') : '';
   const navScroll = root.querySelector('.mobile-nav')?.scrollLeft || 0;
+  const railScroll = root.querySelector('.sidebar')?.scrollTop || 0;
   const a = db.agents[db.activeAgent];
   const titles = {
     transfer: ['Transfer Lab', 'Teach a skill and try it on another model.'],
@@ -278,16 +308,24 @@ function render() {
       .join('') ||
     '<p class="help" style="padding:0 8px">Your first good idea starts here.</p>'
   }</div><div class="rail-foot"><span class="mode-dot" style="background:${db.mode === 'demo' ? 'var(--orange)' : 'var(--green)'}"></span>${db.mode === 'demo' ? 'Playground · sample responses' : 'OpenRouter · bring your own key'}<br>Saved in this browser. Yours to export.</div></aside><main class="stage"><header class="stage-head">${mascot(page === 'workspace' ? db.activeAgent : 'nova')}<div class="title"><h1>${titles[page][0]}</h1><p>${titles[page][1]}</p></div><span class="chip">${icon('spark')} ${studioModeLabel()}</span>${button('views', icon('workspace'), 'icon view-menu', 'aria-label="All views"')}${button('new', icon('plus'), 'icon', 'aria-label="Start a new task"')}</header><div class="page ${page === 'settings' ? 'settings' : ''}">${storageFailed ? '<div class="notice">Browser storage could not be read. Export a backup before closing this tab.</div>' : ''}${visibleError ? `<div class="error" role="alert">${escape(visibleError)}</div>` : ''}${page === 'transfer' ? transfer.view() : page === 'garden' ? garden.view() : page === 'memory' ? grove.view() : page === 'teaching' ? teaching.view() : page === 'powers' ? superpowers.view() : page === 'forge' ? forge.view() : page === 'academy' ? academy.view() : page === 'adventure' ? adventure.view() : page === 'wilds' ? wilds.view() : page === 'customize' ? customizer.view() + `<div class="card"><h2>Bring out their personality</h2><p class="help">Choose movement personalities, explanation styles, auras, trails, and emotes for the teacher and student.</p>${button('field-open', 'Personalities & field kit', 'blue')}</div>` : page === 'lab' ? chipLab.view() : page === 'chat' ? conversations.view() : page === 'workspace' ? workspace(a) : page === 'lessons' ? lessonsPage() : page === 'compare' ? comparePage() : page === 'pets' ? petsPage() : ['code', 'live', 'research'].includes(page) ? studio.view(page) : settingsPage()}</div></main>${navigation(true)}</div>`;
+  const rail = root.querySelector('.sidebar');
+  if (rail) {
+    rail.scrollTop = railScroll;
+    const current = rail.querySelector('[aria-current="page"]');
+    if (current && page !== shownPage && (current.offsetTop < rail.scrollTop || current.offsetTop + current.offsetHeight > rail.scrollTop + rail.clientHeight)) rail.scrollTop = current.offsetTop - rail.clientHeight / 2;
+  }
   const dock = root.querySelector('.mobile-nav');
   if (dock) {
     dock.scrollLeft = navScroll;
     const active = dock.querySelector('[aria-current="page"]');
-    if (active && (active.offsetLeft < dock.scrollLeft || active.offsetLeft + active.offsetWidth > dock.scrollLeft + dock.clientWidth)) dock.scrollLeft = Math.max(0, active.offsetLeft - dock.clientWidth / 2 + active.offsetWidth / 2);
+    if (active && (active.offsetLeft < dock.scrollLeft || active.offsetLeft + active.offsetWidth > dock.scrollLeft + dock.clientWidth - 70)) dock.scrollLeft = Math.max(0, active.offsetLeft - dock.clientWidth / 2 + active.offsetWidth / 2);
   }
   if (focusState) {
     const replacement = $(focusState.id);
     if (replacement && !replacement.disabled) { replacement.focus({ preventScroll: true }); if (typeof focusState.start === 'number') try { replacement.setSelectionRange(focusState.start, focusState.end); } catch {} }
   }
+  else if (focusedPage) root.querySelector(`${focusedPage} [data-page="${page}"]`)?.focus({ preventScroll: true });
+  if (page !== shownPage) openedPage();
   paintPets();
   if (page === 'forge') forge.afterRender?.();
   if (typeof conversations !== 'undefined' && page === 'chat') conversations.afterRender();
@@ -295,6 +333,37 @@ function render() {
   if (typeof wilds !== 'undefined') wilds.mount();
   if (typeof studio !== 'undefined') studio.afterRender(page);
 }
+// A newly opened screen starts at its top and becomes a step that the browser's
+// Back button can return to, at the place where you left it.
+function openedPage() {
+  const first = !shownPage;
+  shownPage = page;
+  document.title = `${VIEW_LABELS[page] || 'Workspace'} · Distill Pets AI Studio`;
+  if (page === 'adventure') warmWorld();
+  if (restoring) return;
+  if (!first) scrollTo({ top: 0, behavior: 'instant' });
+  if (viewFromAddress() === page) return;
+  try {
+    history[first ? 'replaceState' : 'pushState']({ view: page }, '', first && page === 'workspace' ? location.href : '#/' + page);
+  } catch {}
+}
+let restoring = false;
+let scrollTimer;
+addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => { try { history.replaceState({ view: page, top: scrollY }, ''); } catch {} }, 150);
+}, { passive: true });
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+addEventListener('popstate', event => {
+  const next = viewFromAddress() || 'workspace';
+  if (next === page) return;
+  restoring = true;
+  page = next;
+  visibleError = '';
+  if (modal.open) modal.close();
+  try { render(); } finally { restoring = false; }
+  scrollTo({ top: Number(event.state?.top) || 0, behavior: 'instant' });
+});
 function demoNotice() {
   return db.mode === 'demo'
     ? '<div class="notice demo"><b>Playground mode</b> · Prepared sample responses, no API credits used. Connect OpenRouter in Settings for real model work.</div>'
@@ -364,7 +433,7 @@ function generationControls() {
   return `<details class="generation-controls"><summary>Response studio · brief, style & creativity</summary><p class="help">These preferences apply to new tasks and generations. Conversations and active runs keep their original instruction profile. A requested file format takes precedence.</p><div class="generation-grid"><div><label class="label" for="generation-style">Response style</label><select id="generation-style" ${disabled}>${Object.entries({balanced:'Balanced',concise:'Concise',detailed:'Detailed',stepwise:'Step by step'}).map(([id,label])=>`<option value="${id}" ${g.style===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label class="label" for="generation-format">Preferred format</label><select id="generation-format" ${disabled}>${Object.entries({plain:'Plain text',markdown:'Markdown',json:'JSON when suitable'}).map(([id,label])=>`<option value="${id}" ${g.format===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label class="label" for="generation-temperature">Creativity</label><select id="generation-temperature" ${disabled}>${[[0,'Focused · 0'],[0.3,'Steady · 0.3'],[0.7,'Balanced · 0.7'],[1,'Inventive · 1'],[1.5,'Exploratory · 1.5']].map(([id,label])=>`<option value="${id}" ${g.temperature===id?'selected':''}>${label}</option>`).join('')}</select></div></div><label class="label" for="generation-brief">Workspace brief</label><textarea id="generation-brief" maxlength="6000" placeholder="Audience, project context, accessibility goals, preferred tone…" ${disabled}>${escape(g.brief)}</textarea><p class="help">A reusable user brief, not an extra model call. Temperature support varies by model. Do not put API keys or passwords in saved notes.</p></details>`;
 }
 function settingsPage() {
-  return `${desktopSettings?.view() || ''}${generationControls()}<div class="card"><div class="row between"><h2 style="margin:0">Your OpenRouter connection</h2><span class="chip">${key ? 'Key in this tab' : 'No key added'}</span></div><p class="help">Use any available OpenRouter model that supports text chat. Models and prices come from the live catalog. You can also enter a model ID directly.</p><label class="label" for="api-key">OpenRouter API key</label><input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" value="${escape(key)}"><p class="help">${document.documentElement.dataset.edition === 'standalone' ? 'Sent directly to OpenRouter over HTTPS when you run a live request.' : 'Sent to the studio’s API and OpenRouter when you run a live request.'} Kept in memory and excluded from workspace backups.</p><div class="row" style="margin-top:14px">${button('connect-key', 'Use live OpenRouter', 'primary')}${button('forget-key', 'Forget key')}${button('demo', 'Try the playground')}</div><p class="help"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get an OpenRouter key ↗</a> · Provider credits and model availability apply.</p></div><div class="card"><div class="row between"><h2 style="margin:0">Pick your brains</h2>${button('models', 'Refresh models', '', busy ? 'disabled' : '')}</div><p class="help">${models.length ? `${models.length} text-output models available${catalogSource === 'bundled' ? ' · bundled catalog from ' + bundledCatalog.updated : ' · live catalog'}` : 'Load the current catalog, or paste a model ID below.'} · Prices shown are per million input tokens. Output and reasoning costs vary by provider.</p>${modelError ? `<div class="error">${escape(modelError)}</div>` : ''}<label class="label" for="model-search">Search models</label><input id="model-search" type="search" placeholder="Try Claude, GPT, Gemini, Llama…" value="${escape(search)}"><div class="details-grid">${['milo', 'nova'].map(id => `<div><label class="label" for="model-${id}">${escape(db.agents[id].name)} · ${id === 'milo' ? 'teacher' : 'learner'}</label><select id="model-${id}" data-model-select="${id}">${modelOptions(db.agents[id].model)}</select><label class="label" for="custom-${id}">Or enter a model ID</label><input id="custom-${id}" data-model-custom="${id}" value="${escape(db.agents[id].model)}" placeholder="provider/model-name" maxlength="200" spellcheck="false"></div>`).join('')}</div><p class="help">The same model can play both roles. Start with a stronger teacher and a smaller learner if cost savings matter. Image-only, audio-only, and embedding models need different interfaces.</p></div><div class="card"><h2>The little details</h2><label class="label" for="max-tokens">Maximum output tokens per call</label><select id="max-tokens">${[1024, 2048, 4096, 8000].map(n => `<option value="${n}" ${db.maxTokens === n ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help">Deep work makes two calls: draft, then a quality pass. Teaching uses one teacher call; comparison uses two learner calls. Stop prevents further steps; an already submitted provider call may still use credits.</p><div class="row" style="margin-top:18px">${button('backup', 'Export workspace')}${button('import', 'Import workspace')}${button('theme', 'Toggle color theme')}${button('clear', 'Clear workspace')}</div><input id="import-file" type="file" accept="application/json,.json" hidden><p class="help">${desktop ? 'The app saves on this Mac and can sync through a folder you choose.' : 'Your workspace stays in this browser. Export regularly.'} Import replaces local tasks, lessons, and preferences after confirmation. Exports never include your key.</p></div><div class="notice"><b>Small interface. Honest capabilities.</b><br>Distill Pets AI Studio handles text tasks through OpenRouter. Research uses OpenRouter web search. Code previews run in an isolated browser frame; there is no terminal or system access. Teaching is prompt and example distillation. JSONL is a starting dataset for a separate, provider-supported training workflow.</div>`;
+  return `${desktopSettings?.view() || ''}${generationControls()}<div class="card"><div class="row between"><h2 style="margin:0">Your OpenRouter connection</h2><span class="chip">${key ? 'Key in this tab' : 'No key added'}</span></div><p class="help">Use any available OpenRouter model that supports text chat. Models and prices come from the live catalog. You can also enter a model ID directly.</p><label class="label" for="api-key">OpenRouter API key</label><input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" value="${escape(key)}"><p class="help">${document.documentElement.dataset.edition === 'standalone' ? 'Sent directly to OpenRouter over HTTPS when you run a live request.' : 'Sent to the studio’s API and OpenRouter when you run a live request.'} Kept in memory and excluded from workspace backups.</p><div class="row" style="margin-top:14px">${button('connect-key', 'Use live OpenRouter', 'primary')}${button('forget-key', 'Forget key')}${button('demo', 'Try the playground')}</div><p class="help"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get an OpenRouter key ↗</a> · Provider credits and model availability apply.</p></div><div class="card"><div class="row between"><h2 style="margin:0">Pick your brains</h2>${button('models', 'Refresh models', '', busy ? 'disabled' : '')}</div><p class="help">${models.length ? `${models.length} text-output models available${catalogSource === 'bundled' ? (catalogDate ? ' · bundled catalog from ' + catalogDate : ' · bundled catalog') : ' · live catalog'}` : 'Load the current catalog, or paste a model ID below.'} · Prices shown are per million input tokens. Output and reasoning costs vary by provider.</p>${modelError ? `<div class="error">${escape(modelError)}</div>` : ''}<label class="label" for="model-search">Search models</label><input id="model-search" type="search" placeholder="Try Claude, GPT, Gemini, Llama…" value="${escape(search)}"><div class="details-grid">${['milo', 'nova'].map(id => `<div><label class="label" for="model-${id}">${escape(db.agents[id].name)} · ${id === 'milo' ? 'teacher' : 'learner'}</label><select id="model-${id}" data-model-select="${id}">${modelOptions(db.agents[id].model)}</select><label class="label" for="custom-${id}">Or enter a model ID</label><input id="custom-${id}" data-model-custom="${id}" value="${escape(db.agents[id].model)}" placeholder="provider/model-name" maxlength="200" spellcheck="false"></div>`).join('')}</div><p class="help">The same model can play both roles. Start with a stronger teacher and a smaller learner if cost savings matter. Image-only, audio-only, and embedding models need different interfaces.</p></div><div class="card"><h2>The little details</h2><label class="label" for="max-tokens">Maximum output tokens per call</label><select id="max-tokens">${[1024, 2048, 4096, 8000].map(n => `<option value="${n}" ${db.maxTokens === n ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="help">Deep work makes two calls: draft, then a quality pass. Teaching uses one teacher call; comparison uses two learner calls. Stop prevents further steps; an already submitted provider call may still use credits.</p><div class="row" style="margin-top:18px">${button('backup', 'Export workspace')}${button('import', 'Import workspace')}${button('theme', 'Toggle color theme')}${button('clear', 'Clear workspace')}</div><input id="import-file" type="file" accept="application/json,.json" hidden><p class="help">${desktop ? 'The app saves on this Mac and can sync through a folder you choose.' : 'Your workspace stays in this browser. Export regularly.'} Import replaces local tasks, lessons, and preferences after confirmation. Exports never include your key.</p></div><div class="notice"><b>Small interface. Honest capabilities.</b><br>Distill Pets AI Studio handles text tasks through OpenRouter. Research uses OpenRouter web search. Code previews run in an isolated browser frame; there is no terminal or system access. Teaching is prompt and example distillation. JSONL is a starting dataset for a separate, provider-supported training workflow.</div>`;
 }
 function usageText(u) {
   return [
@@ -579,7 +648,7 @@ function openModal(content) {
   paintPets();
 }
 function openViewDirectory() {
-  openModal(`<h2 id="modal-title">Explore Distill Pets AI Studio</h2><div class="view-picker"><label for="studio-view-search">Find a view</label><input id="studio-view-search" type="search" maxlength="100" autocomplete="off" placeholder="Chat, training, postcards…"><p class="help" role="status"></p>${navigation()}</div>`);
+  openModal(`<h2 id="modal-title">Explore Distill Pets AI Studio</h2><div class="view-picker"><label for="studio-view-search">Find a view</label><input id="studio-view-search" type="search" maxlength="100" autocomplete="off" placeholder="Chat, training, postcards…"><p class="help" role="status"></p><p class="help dock-help">Star up to ${DOCK_LIMIT} screens to keep them first in the phone dock.</p>${viewPicker()}</div>`);
   connectViewDirectory(modal);
 }
 function teachDialog(id) {
@@ -748,6 +817,7 @@ async function loadModels({ refresh = false } = {}) {
     if (r.data.error) throw new Error(r.data.error);
     models = r.data.models || [];
     catalogSource = r.data.source === 'bundled' ? 'bundled' : 'live';
+    if (catalogSource === 'bundled') catalogDate = r.data.updated || catalogDate;
     models.sort((a, b) => a.name.localeCompare(b.name));
     if (
       page === 'settings' &&
@@ -758,7 +828,7 @@ async function loadModels({ refresh = false } = {}) {
   } catch (e) {
     modelError = getError(e);
     if (!models.length) {
-      models = bundledCatalog.models;
+      models = await loadBundledCatalog().catch(() => []);
       catalogSource = 'bundled';
     }
     if (
@@ -933,6 +1003,7 @@ function validateBackup(x) {
   fresh.wilds = cleanWilds(x.wilds);
   fresh.adventure = cleanAdventure(x.adventure);
   fresh.course = cleanFlow(x.course);
+  fresh.dock = cleanDock(x.dock);
   fresh.garden = cleanGarden(x.garden);
   fresh.banks = normalizeMemoryBanks(x.banks);
   fresh.npcConversations = cleanNPCConversations(x.npcConversations);
@@ -1023,6 +1094,17 @@ async function onAction(event) {
   if (action === 'field-open') return openModal(`<h2 id="modal-title">Personalities & field kit</h2>${fieldKit.view()}`);
   if (action.startsWith('field-')) return fieldKit.action(action, el.dataset);
   if (action === 'views') return openViewDirectory();
+  if (action === 'dock-pin') {
+    const id = el.dataset.view;
+    if (!isView(id)) return;
+    if (db.dock.includes(id)) db.dock = db.dock.filter(item => item !== id);
+    else if (db.dock.length >= DOCK_LIMIT) return toast(`The dock holds ${DOCK_LIMIT} screens. Remove a star first.`);
+    else db.dock = [...db.dock, id];
+    el.setAttribute('aria-pressed', String(db.dock.includes(id)));
+    save();
+    render();
+    return;
+  }
   if (action === 'history') return openModal(`<h2 id="modal-title">Your saved tasks</h2><p class="help">These results stay on this device and can be read offline.</p><div class="saved-task-list">${db.tasks.slice().reverse().map(t=>button('task', escape(t.prompt.slice(0,100)), '', `data-id="${escape(t.id)}"`)).join('') || '<p>No saved tasks yet.</p>'}</div>`);
   if (action === 'page') {
     page = el.dataset.page;
@@ -1757,7 +1839,9 @@ const studio = createStudio({
 });
 render();
 if (desktopSettings) {
-  models = bundledCatalog.models;
   catalogSource = 'bundled';
+  loadBundledCatalog().then(list => { if (!models.length) { models = list; if (page === 'settings') render(); } }).catch(() => {});
   desktopSettings.start();
 } else loadModels();
+// Fetch the world after the first screen settles, so opening it feels instant.
+(globalThis.requestIdleCallback || (run => setTimeout(run, 1500)))(() => warmWorld());

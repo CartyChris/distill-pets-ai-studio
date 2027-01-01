@@ -8,7 +8,8 @@ import {
 } from './memory-engine.js';
 import { contextForDataset, labExamples, parseDrafts } from './memory-workflow.js';
 import { LOCAL_PROVIDERS, parseLocalModel } from './local-model-id.js';
-import { buildFieldKit, recipes } from './field-kits.js';
+import { buildFieldKit } from './kit-loader.js';
+import { recipes } from './field-recipes.js';
 import './memory-grove.css';
 
 const field = (id) => document.getElementById('bank-' + id);
@@ -472,7 +473,7 @@ export function createMemoryGrove(d) {
         const image = key === 'image-kit';
         return d.download(
           image ? 'Distill-Pets-Image-Kit.zip' : 'Distill-Pets-Text-Kit.zip',
-          buildFieldKit(
+          await buildFieldKit(
             bank,
             image,
             form.recipe,

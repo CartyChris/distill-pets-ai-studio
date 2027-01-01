@@ -12,6 +12,13 @@ Teach AI models with pixel pets. Build and review datasets, compare prompts on l
 
 ## Get started
 
+### New in 0.13.0 · Healthier datasets, a lighter studio
+
+- **Dataset health.** Open **Dataset Garden → Review** for a score out of 100. It finds private details such as API keys, answers that stop mid-sentence, broken JSON, leftover placeholders, conflicting answers and test questions that leak into training. Everything is checked on your device, and you still decide.
+- **Quicker review.** Look at examples one at a time, filter or search them, use the keyboard (**T** train, **H** hold out, **S** skip) and undo the last choice or a cleared batch.
+- **Easier to get around.** Screens are grouped in the sidebar. On a phone, star the four you use most and open the rest with **More**. Your browser's Back button now works, and a reload stays on the same screen.
+- **Faster.** With the built-in server, about 80% less is downloaded before the studio appears. The whole Wilds map draws several times faster, with a **Scenery detail** choice under **Open World → World**.
+
 ### New in 0.12.0 · Field passport
 
 In **Open World**, talk to each of the seven guides and finish their field exercises. Collect stamps in this browser, then choose **Save lesson deck** to bring the unlocked questions and tips into Dataset Garden for review. Your private chats stay out of the deck.

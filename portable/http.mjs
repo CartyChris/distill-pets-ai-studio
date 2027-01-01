@@ -4,6 +4,8 @@ import { open, realpath } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 
 const BODY_LIMIT = 1024 * 1024;
 const MIME = {
@@ -21,6 +23,34 @@ const BASE_HEADERS = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://openrouter.ai https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://integrate.api.nvidia.com; frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+// Text files travel compressed. Each one is packed once per version and reused.
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.wasm']);
+const pack = {
+  br: body => promisify(brotliCompress)(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: 6, [zlib.BROTLI_PARAM_SIZE_HINT]: body.length } }),
+  gzip: body => promisify(gzip)(body, { level: 7 }),
+};
+const packedFiles = new Map();
+function acceptedEncoding(header) {
+  const offers = new Map(String(header || '').toLowerCase().split(',').map(part => {
+    const [name, ...parameters] = part.trim().split(';');
+    const weight = parameters.map(value => /^\s*q=([\d.]+)\s*$/.exec(value)?.[1]).find(Boolean);
+    return [name, weight === undefined ? 1 : Number(weight)];
+  }));
+  return ['br', 'gzip'].find(name => offers.get(name) > 0) || '';
+}
+async function compress(opened, file, stats, header) {
+  const encoding = acceptedEncoding(header);
+  if (!encoding) return null;
+  const key = `${encoding}:${stats.size}:${stats.mtimeMs}:${file}`;
+  if (!packedFiles.has(key)) {
+    if (packedFiles.size >= 200) packedFiles.delete(packedFiles.keys().next().value);
+    packedFiles.set(key, opened.readFile().then(pack[encoding]));
+  }
+  try {
+    const body = await packedFiles.get(key);
+    return body.length < stats.size ? { encoding, body } : null;
+  } catch (failure) { packedFiles.delete(key); throw failure; }
+}
 class HTTPFailure extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -153,8 +183,10 @@ export async function createRequestHandler({ handler, staticDir, bodyLimit = BOD
         const extension = path.extname(file).toLowerCase();
         const immutable = pathname.startsWith('/assets/') && /[-.][a-zA-Z0-9_-]{8,}\.[a-zA-Z0-9]+$/.test(path.basename(file));
         const freshShell = extension === '.html' || extension === '.webmanifest' || pathname === '/sw.js';
-        res.writeHead(200, { ...BASE_HEADERS, 'Content-Type': MIME[extension] || 'application/octet-stream', 'Content-Length': stats.size, 'Cache-Control': freshShell ? 'no-cache' : immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', 'Content-Security-Policy': PAGE_CSP, ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}) });
+        const packed = COMPRESSIBLE.has(extension) && stats.size > 1024 && stats.size < 8e6 ? await compress(opened, file, stats, req.headers['accept-encoding']) : null;
+        res.writeHead(200, { ...BASE_HEADERS, ...(COMPRESSIBLE.has(extension) ? { Vary: 'Accept-Encoding' } : {}), ...(packed ? { 'Content-Encoding': packed.encoding } : {}), 'Content-Type': MIME[extension] || 'application/octet-stream', 'Content-Length': packed ? packed.body.length : stats.size, 'Cache-Control': freshShell ? 'no-cache' : immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', 'Content-Security-Policy': PAGE_CSP, ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}) });
         if (req.method === 'HEAD') res.end();
+        else if (packed) res.end(packed.body);
         else await pipeline(opened.createReadStream({ autoClose: false }), res);
       } finally { await opened.close(); }
     } catch (failure) {

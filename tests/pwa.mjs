@@ -34,6 +34,9 @@ try {
   await page.getByText('Open Distill Pets AI Studio in Safari.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Got it',exact:true}).click();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // A reload stays on the screen you were using, so return to the workspace first.
+  await page.getByRole('button',{name:'All views',exact:true}).click();
+  await page.locator('#modal').getByRole('button',{name:'Workspace',exact:true}).click();
   await page.reload();
   await context.setOffline(true);
   await page.reload();

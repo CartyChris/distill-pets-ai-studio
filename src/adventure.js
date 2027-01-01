@@ -1,4 +1,5 @@
-import { createWorldEngine, WORLD_BIOMES } from './world-engine.js';
+import { WORLD_BIOMES } from './world-biomes.js';
+import { createLazyWorld } from './world-loader.js';
 import { cleanPlaybook, PLAY_ACTIVITIES, FIELD_TRAILS, recordMoment, trailProgress, postcardCrop } from './playbook.js';
 import { playPanel } from './play-panel.js';
 import { NPC_OUTING_PLANS } from './npc-dialogue.js';
@@ -53,7 +54,7 @@ export function createAdventure(d) {
     panelReveal = null,
     momentTimer;
   const book = () => state().playbook || (state().playbook = cleanPlaybook());
-  const engine = createWorldEngine({
+  const engine = createLazyWorld({
     getState: () => ({
       ...state(),
       overlayHUD: true,
@@ -79,6 +80,19 @@ export function createAdventure(d) {
     onScene: () => refreshScene(),
     onPlay: id => remember('play', id),
     onVisit: id => remember('visit', id),
+  }, {
+    onReady() {
+      const root = document.getElementById('adventure-root');
+      if (!root) return;
+      root.removeAttribute('data-loading');
+      if (state().paused) engine.command('pause', { paused: true });
+      if (['play', 'world', 'steer'].includes(state().panel)) renderPanel(true);
+      refresh();
+    },
+    onError() {
+      document.getElementById('adventure-root')?.removeAttribute('data-loading');
+      d.toast('The world could not load. Check the connection, then open it again.');
+    },
   });
   const currentRun = () => {
     const s = d.getDB().studio;
@@ -204,6 +218,7 @@ export function createAdventure(d) {
   }
   function view() {
     return `<section id="adventure-root" class="adventure" aria-label="The Living Wilds open world">
+      <div class="world-loading" aria-hidden="true"><span>✿</span> Waking up the Wilds…</div>
       <canvas id="world-canvas" tabindex="0" aria-label="Adventure world. Drag to pan, pinch or scroll to zoom. Arrow keys move the camera. Use Meet characters for a keyboard-accessible list."></canvas>
       <header class="world-top"><div class="world-brand"><span class="world-mark">✿</span><div><span class="world-eyebrow">DISTILL PETS · AN OPEN-WORLD ADVENTURE</span><h1>The Living Wilds<span>✧</span></h1></div></div><div class="world-top-actions">${btn('views', icon('workspace'), 'world-icon', 'aria-label="All views" title="All views"')}${btn('world-fullscreen', '⛶', 'world-icon', 'aria-label="Toggle full screen" title="Full screen"')}${btn('world-exit', '↩', 'world-icon', 'aria-label="Return to Wilds" title="Return to the original Wilds"')}</div></header>
       <div class="world-location"><i></i><span data-world-location>${BIOMES[state().biome]}</span><span class="world-mode" data-world-mode></span></div>
@@ -276,7 +291,7 @@ export function createAdventure(d) {
       )
       .join(
         '',
-      )}</select><div class="world-form-pair"><div><label for="world-time">Light</label><select id="world-time">${['day', 'sunset', 'night', 'auto'].map((x) => `<option ${a.time === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div><label for="world-weather">Weather</label><select id="world-weather">${['clear', 'rain', 'snow', 'fireflies'].map((x) => `<option ${a.weather === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div><label for="world-seed">World seed</label><input id="world-seed" value="${h(a.seed)}" maxlength="80"><p class="world-help">The same seed creates the same landscape. Changing the scenery never changes your model results.</p><div class="world-actions">${btn('world-regenerate', '✧ Grow a new world')}${btn('world-home', '⌂ Back to camp')}</div><label class="world-check"><input id="world-gentle" type="checkbox" ${a.motion === 'reduced' ? 'checked' : ''}>Gentle scenery motion</label><div class="world-world-notes"><b>Who lives here?</b><p>Archivists represent sources. Makers represent files. Reviewers encourage verification. Mischievous enemies and finds are scenery; your real resource basket contains only returned work.</p></div>${places()}<div id="world-metrics" class="world-help"></div>`;
+      )}</select><div class="world-form-pair"><div><label for="world-time">Light</label><select id="world-time">${['day', 'sunset', 'night', 'auto'].map((x) => `<option ${a.time === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div><label for="world-weather">Weather</label><select id="world-weather">${['clear', 'rain', 'snow', 'fireflies'].map((x) => `<option ${a.weather === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div><label for="world-quality">Scenery detail</label><select id="world-quality">${[['auto','Automatic · keeps motion smooth'],['sharp','Sharpest picture'],['light','Lighter · saves battery']].map(([x,name]) => `<option value="${x}" ${a.quality === x ? 'selected' : ''}>${name}</option>`).join('')}</select><label for="world-seed">World seed</label><input id="world-seed" value="${h(a.seed)}" maxlength="80"><p class="world-help">The same seed creates the same landscape. Changing the scenery never changes your model results.</p><div class="world-actions">${btn('world-regenerate', '✧ Grow a new world')}${btn('world-home', '⌂ Back to camp')}</div><label class="world-check"><input id="world-gentle" type="checkbox" ${a.motion === 'reduced' ? 'checked' : ''}>Gentle scenery motion</label><div class="world-world-notes"><b>Who lives here?</b><p>Archivists represent sources. Makers represent files. Reviewers encourage verification. Mischievous enemies and finds are scenery; your real resource basket contains only returned work.</p></div>${places()}<div id="world-metrics" class="world-help"></div>`;
   }
   function renderPanel(force = false) {
     const root = document.getElementById('adventure-root');
@@ -434,6 +449,7 @@ export function createAdventure(d) {
       lastPanel = '';
       return;
     }
+    if (engine.metrics().loading) document.getElementById('adventure-root').dataset.loading = 'true';
     engine.mount(canvas);
     renderPanel(true);
     refresh();
@@ -479,6 +495,7 @@ export function createAdventure(d) {
     const a = state();
     if (name === 'world-play') {
       const result = engine.command('play', {kind:data.kind,agent:a.agent});
+      if (result.loading) { a.panelOpen = false; renderPanel(); }
       if (!result.play) return;
       a.paused = result.paused;
       a.panelOpen = false; renderPanel(); refresh();
@@ -699,12 +716,14 @@ export function createAdventure(d) {
       'world-time': 'time',
       'world-weather': 'weather',
       'world-seed': 'seed',
+      'world-quality': 'quality',
     };
     if (t.id === 'world-photo-format') {
       if (!['landscape','square','portrait'].includes(t.value)) return;
       book().format = t.value; d.save(); refreshPhoto(); engine.command('frame-pair',{format:t.value});
     } else if (fields[t.id]) {
       a[fields[t.id]] = t.value.slice(0, t.id === 'world-seed' ? 80 : 40);
+      if (t.id === 'world-quality') engine.command('quality');
       if (t.id === 'world-seed') engine.command('regenerate', { seed: a.seed });
       if (t.id === 'world-biome') engine.command('biome', { biome: a.biome });
       d.save();

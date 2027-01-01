@@ -1,5 +1,5 @@
 import { makePairs, trainPairs } from './pair-engine.js';
-import { pairZip } from './field-kits.js';
+import { pairZip } from './kit-loader.js';
 import { templateRows, buildRows, fromWorkspace, proposedReview, datasetZip } from './garden-tools.js';
 import { appendRows, splitRows } from './dataset-engine.js';
 import './garden-workshop.css';
@@ -271,7 +271,7 @@ a meerkat,an underground burrow</textarea></label>${button('template', 'Build fr
       settings.seed = (crypto.getRandomValues(new Uint32Array(1))[0] % 999999) + 1;
       resetPairs();
     } else if (key === 'pairkit') {
-      d.download('Distill-Pets-Flip-Lab.zip', pairZip(split, settings, result), 'application/zip');
+      d.download('Distill-Pets-Flip-Lab.zip', await pairZip(split, settings, result), 'application/zip');
       return;
     } else if (key === 'collect' || key === 'remove') {
       if (fetching) throw Error('Wait for the current draft request.');

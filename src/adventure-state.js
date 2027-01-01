@@ -14,6 +14,7 @@ export function cleanAdventure(value) {
     follow: one(x.follow, ['milo', 'nova', 'free'], 'milo'),
     zoom: Math.min(2, Math.max(0.35, Number(x.zoom) || 1)),
     motion: one(x.motion, ['full', 'reduced'], 'full'),
+    quality: one(x.quality, ['auto', 'sharp', 'light'], 'auto'),
     density: one(x.density, ['lush', 'balanced'], 'lush'),
     panel: one(
       x.panel,

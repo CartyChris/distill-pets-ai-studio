@@ -14,10 +14,11 @@ import {
 import { MEMORY_LIMITS, importMemoryBank, exportMemoryBank, createMemoryBank } from './memory-engine.js';
 import { contextForDataset } from './memory-workflow.js';
 import { parseLocalModel } from './local-model-id.js';
-import { gardenZip, teacherZip } from './field-kits.js';
+import { gardenZip, teacherZip } from './kit-loader.js';
 import './dataset-garden.css';
 import { workshop } from './garden-workshop.js';
 import { buildRows } from './garden-tools.js';
+import { datasetHealth } from './dataset-health.js';
 
 const field = (id) => document.getElementById('garden-' + id);
 const steps = { seeds: 'Seeds', teacher: 'Teacher', review: 'Review', pack: 'Export' };
@@ -91,6 +92,7 @@ function instructions(form, lab) {
 export function createGarden(d) {
   const { getDB: db, escape: h, button: b, save, render, toast } = d;
   let owner, stage, plan, judge, editing, notice, config, controller, form, report;
+  let filter = 'all', query = '', deck = false, cursor = 0, undo = null;
   const lab = () => db().garden;
   const button = (action, label, style = '', attrs = '') => b('garden-' + action, label, style, attrs);
   const options = (map, chosen) =>
@@ -110,7 +112,11 @@ export function createGarden(d) {
     owner = db();
     stage = 'seeds';
     plan = judge = editing = report = null;
-    notice = '';
+    notice = query = '';
+    filter = 'all';
+    deck = false;
+    cursor = 0;
+    if (undo && undo.owner !== owner) undo = null;
     const model = db().agents.milo.model;
     config = {
       provider: parseLocalModel(model) ? 'local' : 'openrouter',
@@ -197,19 +203,36 @@ export function createGarden(d) {
  }`
  }</article></div>`;
   }
-  function review(s) {
-    const pending = s.rows.filter((r) => r.decision === 'pending');
-    const titles = { pending: 'To review', train: 'Training', hold: 'Held out', skip: 'Skipped' };
-    return `<article class="card"><div class="grove-row"><h3>Check each answer</h3>${pending.length ? button('judge', 'Ask a reviewer') : ''}${button('add', 'Write a pair')}${button('pack', 'Export →', 'primary')}</div>
- <p class="help">Check each answer against its source. Keep similar questions in the same group so your test stays fair. You can ask a reviewer to score up to eight drafts at a time.</p></article>
- ${bench.audit()}<div class="garden-reviews">${s.rows
-   .map(
-     (
-       r,
-       i,
-     ) => `<article class="card" data-state="${r.decision}"><div class="grove-row"><span class="chip">${i + 1} · ${titles[r.decision]}</span><small>${h(r.source)}</small></div>
+  const titles = { pending: 'To review', train: 'Training', hold: 'Held out', skip: 'Skipped' };
+  function shownRows(s, health) {
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const finding = health.findings.find((item) => 'find-' + item.id === filter);
+    if (filter.startsWith('find-') && !finding) filter = 'all';
+    return s.rows
+      .map((_, index) => index)
+      .filter((index) => {
+        const row = s.rows[index];
+        if (finding ? !finding.rows.includes(index) : filter !== 'all' && row.decision !== filter) return false;
+        const text = (row.prompt + ' ' + row.response + ' ' + row.source).toLowerCase();
+        return words.every((word) => text.includes(word));
+      });
+  }
+  function healthCard(health) {
+    if (health.score === null) return '';
+    const { total, train, hold, pending } = health.counts;
+    const part = (n, kind) => (n ? `<i data-part="${kind}" style="flex:${n}"></i>` : '');
+    return `<article class="card gh-card" data-level="${health.findings.some((f) => f.level === 'fix') ? 'fix' : health.score >= 90 ? 'good' : 'warn'}">
+ <div class="gh-head"><div class="gh-score" role="img" aria-label="Dataset health ${health.score} out of 100" style="--score:${health.score}"><b>${health.score}</b></div>
+ <div><h3>${health.label}</h3><p class="help">${total} ${total === 1 ? 'example' : 'examples'} checked on this device. The score points out common problems. You judge the answers.</p></div></div>
+ <div class="gh-split" role="img" aria-label="${train} training, ${hold} held out, ${pending} to review">${part(train, 'train')}${part(hold, 'hold')}${part(pending, 'pending')}</div>
+ ${health.findings.length ? `<ul class="gh-findings">${health.findings.map((f) => `<li data-level="${f.level}"><div><strong>${h(f.title)}</strong><span>${h(f.advice)}</span></div>${f.rows.length ? button('filter', filter === 'find-' + f.id ? 'Show all' : f.rows.length === 1 ? 'Show row ' + (f.rows[0] + 1) : 'Show ' + f.rows.length, '', `data-filter="${filter === 'find-' + f.id ? 'all' : 'find-' + f.id}"`) : ''}</li>`).join('')}</ul>` : ''}</article>`;
+  }
+  function rowCard(r, i, health) {
+    const flags = health.flagged.get(i) || [];
+    return `<article class="card" id="garden-row-${i}" data-state="${r.decision}"><div class="grove-row"><span class="chip">${i + 1} · ${titles[r.decision]}</span><small>${h(r.source)}</small></div>
  <h3>${h(r.prompt)}</h3><p class="garden-answer">${h(r.response)}</p>${r.rejected ? `<p>Rejected alternative · ${h(r.rejected)}</p>` : ''}
  ${issueFor(r) ? `<p role="alert">${h(issueFor(r))}</p>` : ''}
+ ${flags.length ? `<div class="gh-flags">${flags.map((f) => `<span data-level="${f.level}">${h(f.title)}</span>`).join('')}</div>` : ''}
  ${r.review ? `<div class="notice">${r.review.score}/5 · ${h(r.review.note)}</div>` : ''}
  <div class="grove-row garden-vote">${Object.entries({
    train: 'Train',
@@ -227,11 +250,67 @@ export function createGarden(d) {
    )
    .join(
      '',
-   )}</div>${r.decision === 'train' ? button('variants', 'Grow variants', '', `data-index="${i}"`) : ''}</article>`,
-   )
+   )}</div>${r.decision === 'train' ? button('variants', 'Grow variants', '', `data-index="${i}"`) : ''}</article>`;
+  }
+  function rowList(s, health) {
+    const list = shownRows(s, health);
+    if (!list.length) return s.rows.length ? '<p class="notice">No examples match. Clear the search or choose All.</p>' : '';
+    if (!deck) return `<div class="garden-reviews">${list.map((i) => rowCard(s.rows[i], i, health)).join('')}</div>`;
+    cursor = Math.min(Math.max(0, cursor), list.length - 1);
+    const i = list[cursor];
+    return `<div class="gh-deck"><div class="gh-deck-bar">${button('prev', '←', '', `aria-label="Previous example" ${cursor ? '' : 'disabled'}`)}<span role="status">${cursor + 1} of ${list.length}</span>${button('skip-ahead', '→', '', `aria-label="Next example" ${cursor < list.length - 1 ? '' : 'disabled'}`)}</div>${rowCard(s.rows[i], i, health)}</div>`;
+  }
+  function review(s) {
+    const pending = s.rows.filter((r) => r.decision === 'pending');
+    const health = datasetHealth(s.rows);
+    const count = (state) => (state === 'all' ? s.rows.length : s.rows.filter((r) => r.decision === state).length);
+    return `<article class="card"><div class="grove-row"><h3>Check each answer</h3>${pending.length ? button('judge', 'Ask a reviewer') : ''}${button('add', 'Write a pair')}${button('pack', 'Export →', 'primary')}</div>
+ <p class="help">Check each answer against its source. Keep similar questions in the same group so your test stays fair. You can ask a reviewer to score up to eight drafts at a time.</p></article>
+ ${healthCard(health)}${bench.audit()}
+ ${s.rows.length > 1 || undo ? `<div class="gh-tools"><div class="gh-filters" role="group" aria-label="Show examples">${Object.entries({ all: 'All', ...titles })
+   .filter(([id]) => id === 'all' || id === filter || count(id))
+   .map(([id, name]) => button('filter', `${name} <span>${count(id)}</span>`, '', `data-filter="${id}" aria-pressed="${filter === id}"`))
    .join('')}</div>
+ <div class="gh-find"><input id="garden-rowsearch" type="search" maxlength="80" aria-label="Search examples" placeholder="Search examples" value="${h(query)}">${button('deck', deck ? 'Show list' : 'One at a time', '', `aria-pressed="${deck}"`)}${undo ? button('undo', 'Undo ' + h(undo.label)) : ''}</div>
+ <p class="help gh-keys">Keys: <kbd>T</kbd> train, <kbd>H</kbd> hold out, <kbd>S</kbd> skip, <kbd>E</kbd> edit, <kbd>J</kbd> and <kbd>K</kbd> move, <kbd>U</kbd> undo.</p></div>` : ''}
+ <div id="garden-rows">${rowList(s, health)}</div>
  ${!s.rows.length ? '<p>Begin with a pair above, import a dataset or draft examples with a teacher.</p>' : button('clear', 'Clear this batch', '', '')} `;
   }
+  const remember = (label, did) => {
+    undo = { label, did, owner: db(), garden: structuredClone(lab()) };
+  };
+  // The row that the keyboard acts on: the card in view, or the one in focus.
+  function currentRow() {
+    const cards = [...document.querySelectorAll('#garden-rows [id^="garden-row-"]')];
+    if (!cards.length) return null;
+    return cards.find((card) => card.classList.contains('gh-current')) || cards.find((card) => card.contains(document.activeElement)) || cards.find((card) => card.getBoundingClientRect().bottom > 160) || cards[0];
+  }
+  function point(card) {
+    for (const old of document.querySelectorAll('.gh-current')) old.classList.remove('gh-current');
+    if (!card) return;
+    card.classList.add('gh-current');
+    card.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (d.getPage?.() !== 'garden' || stage !== 'review' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable]') || document.getElementById('modal')?.open || d.getBusy()) return;
+    const key = event.key.toLowerCase();
+    if (!['t', 'h', 's', 'e', 'j', 'k', 'u'].includes(key)) return;
+    event.preventDefault();
+    if (key === 'u') return void (undo && action('undo', {}));
+    const card = currentRow();
+    if (!card) return;
+    const index = Number(card.id.slice(11));
+    if (key === 'j' || key === 'k') {
+      if (deck) return void action(key === 'j' ? 'skip-ahead' : 'prev', {});
+      const fresh = !card.classList.contains('gh-current');
+      return point(fresh ? card : card[key === 'j' ? 'nextElementSibling' : 'previousElementSibling'] || card);
+    }
+    const next = card.nextElementSibling?.id;
+    void Promise.resolve(action({ t: 'train', h: 'hold', s: 'skip', e: 'edit' }[key], { index })).then(() => {
+      if (!deck && key !== 'e') point(document.getElementById(next) || document.getElementById(card.id));
+    });
+  });
   function pack(s) {
     const train = s.rows.filter((r) => r.decision === 'train'),
       held = s.rows.filter((r) => r.decision === 'hold');
@@ -470,6 +549,31 @@ export function createGarden(d) {
         }
         return;
       }
+      if (key === 'filter') {
+        filter = data.filter || 'all';
+        cursor = 0;
+        render();
+        if (filter.startsWith('find-')) field('rows')?.scrollIntoView({ block: 'start' });
+        return;
+      }
+      if (key === 'deck') {
+        deck = !deck;
+        cursor = 0;
+        if (deck && filter === 'all' && s.rows.some((r) => r.decision === 'pending')) filter = 'pending';
+        return render();
+      }
+      if (key === 'prev' || key === 'skip-ahead') {
+        cursor += key === 'prev' ? -1 : 1;
+        return render();
+      }
+      if (key === 'undo') {
+        if (!undo || undo.owner !== db()) return;
+        db().garden = cleanGarden(undo.garden);
+        notice = 'Restored the batch from before you ' + undo.did + '.';
+        undo = null;
+        save();
+        return render();
+      }
       if (key === 'manual') receive(field('manual').value);
       else if (Object.hasOwn(steps, key)) go(key);
       else if (key === 'variants') {
@@ -517,7 +621,7 @@ export function createGarden(d) {
         plan = teacherPlan(config, seedBrief(s, judge));
       } else if (key === 'send') return send();
       else if (key === 'terminal')
-        return d.download('Teacher-request.zip', teacherZip(plan), 'application/zip');
+        return d.download('Teacher-request.zip', await teacherZip(plan), 'application/zip');
       else if (key === 'judge') {
         const pending = s.rows.filter((r) => r.decision === 'pending');
         go('teacher');
@@ -535,26 +639,37 @@ export function createGarden(d) {
         if (issueFor(next)) throw Error(issueFor(next));
         const copy = { rows: s.rows.filter((_, index) => index !== editing) };
         appendRows(copy, [next]);
+        remember('edit', editing < 0 ? 'added an example' : 'edited row ' + (editing + 1));
         if (editing < 0) s.rows.push(copy.rows.at(-1));
         else s.rows[editing] = copy.rows.at(-1);
         document.getElementById('modal').close();
         editing = null;
       } else if (['train', 'hold', 'skip'].includes(key)) {
-        const old = row.decision;
+        const old = row.decision,
+          before = undo;
+        remember('last choice', 'changed row ' + (i + 1));
         row.decision = key === old ? 'pending' : key;
         try {
           if (['train', 'hold'].includes(row.decision)) splitRows(s);
         } catch (error) {
           row.decision = old;
+          undo = before;
           throw error;
         }
+        // In a filtered deck the decided card leaves, so the next one is already here.
+        if (deck && (filter === 'all' || filter.startsWith('find-'))) cursor++;
       } else if (key === 'clear')
         return d.openModal(
           `<h2 id="modal-title">Clear this batch?</h2><p>This clears all garden rows, source notes and prompts in this workspace. Export your data first.</p>${button('confirm-clear', 'Clear batch', 'primary')}`,
         );
       else if (key === 'confirm-clear') {
+        remember('clear', 'cleared it');
         db().garden = cleanGarden(null);
+        const kept = undo;
         reset();
+        undo = kept;
+        go('review');
+        notice = 'Batch cleared. Undo brings it back until you close this tab.';
         document.getElementById('modal').close();
       } else if (key === 'bank') {
         const { train } = splitRows(s);
@@ -584,7 +699,7 @@ export function createGarden(d) {
           ' Replace paths with your own. Add --dry-run to the first command to validate inputs.\n\n```sh\n' +
           command +
           '\n```';
-        return d.download('Dataset-Garden.zip', gardenZip(s, instructionsText), 'application/zip');
+        return d.download('Dataset-Garden.zip', await gardenZip(s, instructionsText), 'application/zip');
       }
       save();
       render();
@@ -597,6 +712,12 @@ export function createGarden(d) {
   function input(el) {
     if (!el.id?.startsWith('garden-')) return false;
     const id = el.id.slice(7);
+    if (id === 'rowsearch') {
+      query = el.value.slice(0, 80);
+      cursor = 0;
+      field('rows').innerHTML = rowList(lab(), datasetHealth(lab().rows));
+      return true;
+    }
     if (['goal', 'seed', 'original', 'candidate', 'alternative', 'rubric'].includes(id)) {
       if (id === 'seed' && el.value !== lab().seed) delete lab().seedGroup;
       lab()[id] = el.value;

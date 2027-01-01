@@ -3,6 +3,9 @@ import { build } from 'esbuild';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequestHandler } from './http.mjs';
+// Chunks the app loads on demand. The page names them in an inert template, so
+// they never compete with startup and the service worker still keeps them offline.
+const ON_DEMAND = new Set(['world-engine', 'field-kits', 'catalog']);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 async function loadBackend() {
@@ -16,10 +19,21 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
-    rollupOptions: { output: { manualChunks: { 'world-engine': ['./src/world-engine.js'], 'chip-lab': ['./src/chip-lab.js'], conversations: ['./src/conversations.js'], 'model-catalog': ['./src/catalog.json'], 'field-kits': ['./src/field-kits.js'] } } },
+    rollupOptions: { output: { manualChunks: { 'chip-lab': ['./src/chip-lab.js'], conversations: ['./src/conversations.js'] } } },
   },
   server: { host: '127.0.0.1', strictPort: true },
   plugins: [{
+    name: 'on-demand-hints',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_, { bundle }) => [{
+        tag: 'template', attrs: { id: 'on-demand' }, injectTo: 'body',
+        children: Object.values(bundle || {})
+          .filter(chunk => chunk.type === 'chunk' && ON_DEMAND.has(chunk.name))
+          .map(chunk => ({ tag: 'a', attrs: { href: '/' + chunk.fileName } })),
+      }],
+    },
+  }, {
     name: 'pip-local-api',
     async configureServer(server) {
       let handler = await loadBackend();
