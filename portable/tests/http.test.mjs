@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { createRequestHandler } from '../http.mjs';
 import { router, json } from '../runtime.js';
@@ -114,4 +115,12 @@ test('large text files travel compressed only when the browser accepts it', asyn
   await writeFile(path.join(dist, 'assets/large-B1234567.js'), source + '\n// changed');
   assert.ok((await (await fetch(base + target)).text()).endsWith('// changed'), 'A new build is never served from the old copy');
   assert.equal((await raw(target, { method: 'HEAD', headers: { 'Accept-Encoding': 'br' } })).body, '');
+  // Bytes that do not shrink are sent as they are, complete, on every request.
+  const noise = randomBytes(40000);
+  await writeFile(path.join(dist, 'assets/noise-C1234567.wasm'), noise);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reply = await fetch(base + '/assets/noise-C1234567.wasm', { signal: AbortSignal.timeout(4000) });
+    assert.equal(reply.headers.get('content-encoding'), null);
+    assert.ok(Buffer.from(await reply.arrayBuffer()).equals(noise));
+  }
 });

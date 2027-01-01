@@ -72,7 +72,7 @@ try {
   assert.match(await phone.locator('.garden-counts').textContent(), /2 to review.*1 training/);
   assert.deepEqual(faults, []);
 
-  const { page: desk, faults: deskFaults } = await open({ viewport: { width: 1350, height: 900 } });
+  const { page: desk, faults: deskFaults } = await open({ viewport: { width: 1350, height: 900 }, deviceScaleFactor: 2 });
   assert.equal(await desk.locator('.sidebar [data-page]').count(), 20);
   await desk.locator('.sidebar [data-page="garden"]').click();
   await desk.locator('[data-action="garden-starter"]').click();
@@ -93,7 +93,11 @@ try {
   await desk.locator('[data-action="world-fit"]').click();
   await desk.waitForFunction(() => document.querySelector('#world-canvas')?.width > 1000 && !document.querySelector('.adventure[data-loading]'));
   await desk.locator('.world-tabs [data-tab="world"]').click();
+  const sharpness = () => desk.evaluate(() => { const canvas = document.querySelector('#world-canvas'); return Math.round(canvas.width / canvas.clientWidth * 10) / 10; });
+  await desk.locator('#world-quality').selectOption('sharp');
+  assert.equal(await sharpness(), 2, 'Sharpest uses every screen pixel at once');
   await desk.locator('#world-quality').selectOption('light');
+  assert.equal(await sharpness(), 1, 'Lighter applies at once');
   await desk.reload();
   assert.equal(await desk.evaluate(() => JSON.parse(localStorage.getItem('pip-studio-v1')).adventure.quality), 'light');
   assert.deepEqual(deskFaults, []);

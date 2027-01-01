@@ -187,7 +187,7 @@ export async function createRequestHandler({ handler, staticDir, bodyLimit = BOD
         res.writeHead(200, { ...BASE_HEADERS, ...(COMPRESSIBLE.has(extension) ? { Vary: 'Accept-Encoding' } : {}), ...(packed ? { 'Content-Encoding': packed.encoding } : {}), 'Content-Type': MIME[extension] || 'application/octet-stream', 'Content-Length': packed ? packed.body.length : stats.size, 'Cache-Control': freshShell ? 'no-cache' : immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', 'Content-Security-Policy': PAGE_CSP, ...(pathname === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}) });
         if (req.method === 'HEAD') res.end();
         else if (packed) res.end(packed.body);
-        else await pipeline(opened.createReadStream({ autoClose: false }), res);
+        else await pipeline(opened.createReadStream({ start: 0, autoClose: false }), res);
       } finally { await opened.close(); }
     } catch (failure) {
       if (failure instanceof HTTPFailure) writeJSON(res, failure.status, { error: failure.message }, failure.status === 413 ? { Connection: 'close' } : {});

@@ -3354,7 +3354,7 @@ export function createWorldEngine({
         MIN_ZOOM,
         1.8,
       );
-    } else if (type === 'quality') { detail = 1; slowFrames = 0; if (canvas) measure(); }
+    } else if (type === 'quality') { settings = getState() || {}; detail = 1; slowFrames = 0; if (canvas) measure(); }
     else if (type === 'pause') paused = payload.paused !== false;
     else if (type === 'regenerate')
       regenerate(String(payload.seed || settings.seed || 'pip-wilds'));
