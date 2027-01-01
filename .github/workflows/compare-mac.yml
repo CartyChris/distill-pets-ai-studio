@@ -1,0 +1,28 @@
+# Compares the Mac packages that main's own checks built with the last release. It publishes nothing.
+name: Mac download comparison
+on:
+  push:
+    branches: ['build/mac-0.13.0']
+permissions:
+  contents: read
+  actions: read
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { include: [{ runner: macos-15, arch: arm64 }, { runner: macos-15-intel, arch: x64 }, { runner: xcode-27, arch: arm64 }] } }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - run: |
+          set -euo pipefail
+          gh run download 53189735022 -n distill-pets-macos-${{ matrix.arch }} -D new
+          gh release download v0.11.0 -p '*macOS-${{ matrix.arch }}.zip' -D old
+          ls -l new old; for d in old new; do mkdir x$d; ditto -x -k $d/*.zip x$d; A="$(echo x$d/*.app)"
+            (cd "$A" && find . | sort) > $d.txt; echo "@@ $d $(defaults read "$PWD/$A/Contents/Info.plist" CFBundleShortVersionString) files $(wc -l < $d.txt) $(lipo -archs "$A/Contents/MacOS/Electron")"
+            codesign --verify --deep --strict "$A" && echo "@@ $d signature ok"; done
+          shasum -a 256 new/*.zip
+          diff old.txt new.txt | grep -vE '^[0-9]' | head -80 || true
+          cp -R xnew/*.app /Applications/; open "/Applications/Distill Pets AI Studio.app"; sleep 25; screencapture -x s1.png; sleep 15
+          pgrep -f "/Applications/Distill Pets AI Studio.app/Contents/MacOS" >/dev/null && echo "@@ still open after 40 s"
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -iE "electron|distill" && exit 1 || echo "@@ no crash report"
+          sips -Z 1100 -s format jpeg -s formatOptions 45 s1.png --out s1.jpg >/dev/null; echo "@@IMG s1"; base64 -i s1.jpg | fold -w 4000; echo "@@END"
