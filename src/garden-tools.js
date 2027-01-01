@@ -2,6 +2,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { parseDataset, tableRows } from './dataset-sources.js';
 import { proposeSplit } from './dataset-curation.js';
 import { splitRows } from './dataset-engine.js';
+import { datasetHealth, healthRecord } from './dataset-health.js';
 
 export const proposedReview = (lab) => proposeSplit(lab.rows);
 export function buildRows(text, source = 'Pasted examples') {
@@ -52,6 +53,7 @@ export function datasetZip(lab) {
         evaluation: heldout.length,
         preferences: train.filter((r) => r.rejected).length,
         review: log,
+        health: healthRecord(datasetHealth(lab.rows)),
       },
       null,
       2,

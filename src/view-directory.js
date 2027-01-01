@@ -21,6 +21,36 @@ export const STUDIO_VIEWS = Object.freeze([
   ['settings', 'Settings', 'openrouter key setup models backup install'],
 ]);
 
+// How the screens are grouped in the sidebar and the view picker.
+export const VIEW_GROUPS = Object.freeze([
+  ['Work', ['workspace', 'chat', 'research', 'live']],
+  ['Teach', ['academy', 'teaching', 'transfer', 'lessons', 'powers']],
+  ['Data and tests', ['garden', 'memory', 'lab', 'compare']],
+  ['Play', ['wilds', 'adventure', 'pets', 'customize']],
+  ['Build', ['code', 'forge']],
+  ['Studio', ['settings']],
+]);
+export const VIEW_HINTS = Object.freeze({
+  workspace: 'Give a companion a task', transfer: 'Teach a skill to another model', chat: 'Continue a good idea',
+  memory: 'Notes your team can use', garden: 'Build and check datasets', academy: 'Learn in five steps',
+  powers: 'Reusable workflows', forge: 'Diagrams and small interfaces', teaching: 'Try, get feedback, revise',
+  wilds: 'Send the team on an outing', adventure: 'Walk the whole map', code: 'Edit files and preview',
+  live: 'Watch work arrive', research: 'Answers with sources', lessons: 'Your saved model chips',
+  lab: 'Blind A/B experiments', compare: 'With and without a chip', pets: 'Treats and play',
+  customize: 'Colors and outfits', settings: 'Keys, models and backups',
+});
+// A narrow dock needs a shorter word for a few screens.
+export const DOCK_LABELS = Object.freeze({ chat: 'Chats', garden: 'Dataset', academy: 'Trail', teaching: 'Workshop' });
+const VIEW_IDS = STUDIO_VIEWS.map(([id]) => id);
+export const isView = id => VIEW_IDS.includes(id);
+export const DOCK_LIMIT = 4;
+export const DEFAULT_DOCK = Object.freeze(['workspace', 'garden', 'adventure', 'chat']);
+export function cleanDock(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_DOCK];
+  return [...new Set(value.filter(isView))].slice(0, DOCK_LIMIT);
+}
+export const dockOrder = dock => [...dock, ...VIEW_IDS.filter(id => !dock.includes(id))];
+
 export function findStudioViews(query) {
   const terms = String(query ?? '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   return STUDIO_VIEWS.filter(([id, label, keywords]) => {
@@ -36,7 +66,12 @@ export function connectViewDirectory(dialog) {
   const cards = Array.from(picker.querySelectorAll('[data-page]'));
   const update = () => {
     const visible = new Set(findStudioViews(input.value));
-    for (const card of cards) card.hidden = !visible.has(card.dataset.page);
+    for (const card of cards) {
+      card.hidden = !visible.has(card.dataset.page);
+      const holder = card.closest('.view-card');
+      if (holder) holder.hidden = card.hidden;
+    }
+    for (const group of picker.querySelectorAll('.view-group')) group.hidden = !group.querySelector('[data-page]:not([hidden])');
     status.textContent = visible.size ? '' : 'No matching views. Try “models”, “play”, or “training”.';
   };
   input.addEventListener('input', update);

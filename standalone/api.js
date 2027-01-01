@@ -46,7 +46,7 @@ export const api = {
     if (path !== '/api/models') reject('This route is unavailable in the single-file edition.', 404);
     if (refresh) return refreshCatalog();
     // Default startup and model selection require no network access.
-    return { data: { source: 'bundled', models: bundledCatalog.models.slice() } };
+    return { data: { source: 'bundled', updated: bundledCatalog.updated, models: bundledCatalog.models.slice() } };
   },
 
   async post(path, input, options = {}) {

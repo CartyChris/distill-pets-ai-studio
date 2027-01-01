@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { createRequestHandler } from '../http.mjs';
 import { router, json } from '../runtime.js';
@@ -95,4 +96,31 @@ test('raw traversal, hidden files, malformed paths, and symlink escapes are unav
   assert.equal((await raw('/%zz')).status, 400);
   assert.equal((await raw('/assets%5c..%5cprivate.txt')).status, 400);
   assert.equal((await fetch(base + '/package.json')).status, 404);
+});
+
+test('large text files travel compressed only when the browser accepts it', async () => {
+  const source = 'export const friendly = "' + 'pip and nova '.repeat(900) + '";';
+  await writeFile(path.join(dist, 'assets/large-B1234567.js'), source);
+  const target = '/assets/large-B1234567.js';
+  const plain = await raw(target);
+  assert.equal(plain.body, source); assert.equal(plain.headers['content-encoding'], undefined); assert.equal(plain.headers.vary, 'Accept-Encoding');
+  for (const [accept, encoding] of [['gzip, deflate, br', 'br'], ['gzip', 'gzip'], ['br;q=0, gzip;q=0.5', 'gzip']]) {
+    const packed = await raw(target, { headers: { 'Accept-Encoding': accept } });
+    assert.equal(packed.headers['content-encoding'], encoding);
+    assert.ok(Number(packed.headers['content-length']) < source.length / 5);
+    assert.match(packed.headers['cache-control'], /immutable/);
+  }
+  assert.equal((await raw(target, { headers: { 'Accept-Encoding': 'identity, gzip;q=0' } })).body, source);
+  assert.equal(await (await fetch(base + target)).text(), source, 'A normal client decodes the same bytes');
+  await writeFile(path.join(dist, 'assets/large-B1234567.js'), source + '\n// changed');
+  assert.ok((await (await fetch(base + target)).text()).endsWith('// changed'), 'A new build is never served from the old copy');
+  assert.equal((await raw(target, { method: 'HEAD', headers: { 'Accept-Encoding': 'br' } })).body, '');
+  // Bytes that do not shrink are sent as they are, complete, on every request.
+  const noise = randomBytes(40000);
+  await writeFile(path.join(dist, 'assets/noise-C1234567.wasm'), noise);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reply = await fetch(base + '/assets/noise-C1234567.wasm', { signal: AbortSignal.timeout(4000) });
+    assert.equal(reply.headers.get('content-encoding'), null);
+    assert.ok(Buffer.from(await reply.arrayBuffer()).equals(noise));
+  }
 });

@@ -130,3 +130,25 @@
 }
 .paw-pattern-sign span, .paw-pattern-cues button span { font-size:23px; }
 .paw-patterns > button { justify-self:start; }
+
+/* A tap on a phone must not leave a tab looking selected */
+@media (hover: none) {
+  .world-tabs button:hover:not([aria-pressed='true']) { background: transparent; color: var(--forest); }
+}
+.world-tabs button:is(:hover, [aria-pressed='true']) small { color: inherit; }
+@media (hover: none) {
+  .world-tabs button:hover:not([aria-pressed='true']) small { color: var(--forest); }
+}
+.world-loading {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  grid-auto-flow: column;
+  gap: 8px;
+  color: #2d3e31;
+  font-weight: 650;
+}
+.adventure[data-loading] .world-loading { display: grid; }
+.adventure[data-loading] #world-canvas { opacity: 0; }
+#world-panel-body select + .world-form-pair { margin-top: 12px; }

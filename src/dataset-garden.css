@@ -251,3 +251,214 @@
     margin-right: 4px;
   }
 }
+
+/* Dataset health and quick review */
+.dataset-garden .gh-card {
+  gap: 14px;
+}
+.gh-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.gh-head h3 {
+  margin: 0;
+}
+.gh-head .help {
+  margin: 3px 0 0;
+}
+.gh-score {
+  --tone: #20714c;
+  display: grid;
+  flex: 0 0 66px;
+  height: 66px;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--paper) 79%, transparent 81%),
+    conic-gradient(var(--tone) calc(var(--score) * 1%), var(--line) 0);
+}
+.gh-card[data-level='warn'] .gh-score {
+  --tone: #d98a1d;
+}
+.gh-card[data-level='fix'] .gh-score {
+  --tone: #c2503f;
+}
+.gh-score b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.gh-split {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.gh-split i {
+  background: var(--line);
+}
+.gh-split [data-part='train'] {
+  background: #20714c;
+}
+.gh-split [data-part='hold'] {
+  background: #c56a1f;
+}
+.dataset-garden .gh-findings {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-findings li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--paper2);
+}
+.gh-findings li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gh-findings strong::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.gh-findings [data-level='fix'] strong::before {
+  background: #c2503f;
+}
+.gh-findings [data-level='warn'] strong::before {
+  background: #d98a1d;
+}
+.gh-findings span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.gh-findings button {
+  flex: none;
+}
+.gh-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gh-flags span {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--paper2);
+  box-shadow: inset 3px 0 #d98a1d;
+  font-size: 13px;
+}
+.gh-flags [data-level='fix'] {
+  box-shadow: inset 3px 0 #c2503f;
+}
+.gh-tools {
+  display: grid;
+  gap: 10px;
+}
+.gh-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gh-filters button {
+  flex: none;
+  padding-inline: 13px;
+}
+.gh-filters button span {
+  margin-left: 3px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gh-filters button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.gh-filters button[aria-pressed='true'] span {
+  color: inherit;
+  opacity: 0.75;
+}
+.gh-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gh-find input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 44px;
+}
+.gh-find button {
+  flex: none;
+}
+.gh-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper2);
+  font: inherit;
+  font-weight: 650;
+}
+@media (hover: none), (max-width: 760px) {
+  .gh-keys {
+    display: none;
+  }
+}
+.garden-reviews .gh-current {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.gh-deck {
+  display: grid;
+  gap: 10px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.gh-deck .garden-answer {
+  font-size: 16px;
+}
+.gh-deck .garden-vote button {
+  min-height: 54px;
+}
+.gh-deck-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gh-deck-bar button {
+  min-width: 54px;
+}
+@media (max-width: 760px) {
+  .gh-deck .card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 46dvh;
+  }
+  .gh-deck .garden-vote {
+    align-self: stretch;
+    margin-top: auto;
+    position: sticky;
+    bottom: calc(var(--pip-mobile-nav, 84px) + env(safe-area-inset-bottom, 0px) + 8px);
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 -8px 18px 4px var(--paper);
+  }
+}
+.gh-deck .card > :is(h3, p) {
+  margin-block: 0;
+}

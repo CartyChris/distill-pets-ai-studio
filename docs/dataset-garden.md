@@ -53,3 +53,17 @@ The stages draw on [NVIDIA NeMo Data Designer](https://github.com/NVIDIA-NeMo/Da
 **GGUF.** Put the original system instructions in the baseline field, or leave it empty to use the model template’s default. Coach can compare two proposals on development examples. Only the selected proposal and baseline go to the separate test set. Benchmark compares one fixed proposal. Both leave the GGUF weights unchanged. Use **Export → Compare GGUF results** to open the JSON report. Inspect completion counts before exact match and word overlap. A high overlap score alone cannot establish factual accuracy. The CLI keeps the candidate prompt for manual review.
 
 **Changing GGUF weights.** Locate the matching original floating-point source checkpoint. Train it, merge the adapter if applicable, and convert the new standalone directory with llama.cpp. The app includes the optional conversion command when you select a standalone model. Check architecture support, preserve your original, and benchmark the converted model again. Quantization can affect results.
+
+## Dataset health
+
+The **Review** step scores the batch out of 100 and lists what it found. Choose **Show** beside a finding to see only the examples involved.
+
+| Finding | What to do |
+| --- | --- |
+| Private detail | Replace keys, emails, card numbers or Social Security numbers with made-up values. |
+| Test questions resemble training questions | Keep each similar group in training or held out, never both. |
+| Similar questions, different answers | Check which answer is right. |
+| Answers that stop mid-sentence, broken JSON, placeholders | Finish or repair the answer. |
+| Repeated openings, refusals, mentions of being an AI | Keep them only when they are the lesson. |
+
+The checks look for patterns. They cannot tell whether an answer is true, so a high score does not replace reading it. Skipped rows are ignored. **Download dataset only** adds the score and row numbers to `manifest.json`, without any example text.

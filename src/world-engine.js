@@ -11,48 +11,8 @@ const CAMP = { x: 2940, y: 2030 };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const lerp = (a, b, t) => a + (b - a) * t;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-export const WORLD_BIOMES = Object.freeze({
-  meadow: {
-    title: 'Wildflower Commons',
-    x: 1730,
-    y: 1270,
-    ground: '#93cc62',
-    dark: '#236747',
-    tree: '#449948',
-    accent: '#efbf68',
-    symbol: '✿',
-  },
-  archive: {
-    title: 'Starlight Archive',
-    x: 4460,
-    y: 1120,
-    ground: '#a697dc',
-    dark: '#443e82',
-    tree: '#7856ad',
-    accent: '#d9bfec',
-    symbol: '✧',
-  },
-  coast: {
-    title: 'Whispering Coast',
-    x: 4650,
-    y: 3010,
-    ground: '#f5cf85',
-    dark: '#1b776b',
-    tree: '#359e85',
-    accent: '#78cbd2',
-    symbol: '≈',
-  },
-  workshop: {
-    title: 'Moss & Copper Hollow',
-    x: 1510,
-    y: 3030,
-    ground: '#649c69',
-    dark: '#164b44',
-    tree: '#227257',
-    accent: '#e5ae7c',
-    symbol: '⚙',
-  },
-});
+import { WORLD_BIOMES } from './world-biomes.js';
+export { WORLD_BIOMES };
 const hash = (input) => {
   let h = 2166136261;
   for (const ch of String(input || 'pip-wilds')) {
@@ -1528,9 +1488,10 @@ function drawLandmark(c, l, t, motion) {
   c.restore();
 }
 
-function makeTerrain(world) {
-  const scale = 0.45,
-    canvas = document.createElement('canvas');
+// Paint the ground in resumable steps. A tiny version is ready for the first
+// frame; the detailed one is finished a few milliseconds at a time.
+function* paintTerrain(world, scale, rough = false) {
+  const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(WIDTH * scale);
   canvas.height = Math.ceil(HEIGHT * scale);
   const c = canvas.getContext('2d');
@@ -1551,6 +1512,7 @@ function makeTerrain(world) {
     gradient.addColorStop(1, region.ground + '00');
     c.fillStyle = gradient;
     c.fillRect(0, 0, WIDTH, HEIGHT);
+    yield;
   }
   const clearing = c.createRadialGradient(CAMP.x, CAMP.y, 120, CAMP.x, CAMP.y, 780);
   clearing.addColorStop(0,'#b3db62');
@@ -1559,7 +1521,8 @@ function makeTerrain(world) {
   c.fillRect(CAMP.x-780, CAMP.y-780, 1560, 1560);
   const random = rngFrom(world.seed + '-terrain');
   // Cache small tufts, leaf shadows and sun flecks with the terrain.
-  for (let i=0; i<13000; i++) {
+  for (let i=0; !rough && i<13000; i++) {
+    if (i % 500 === 0) yield;
     const x=random()*WIDTH, y=random()*HEIGHT;
     if(i%3) {
       const shade = i%2 ? '#20493242' : '#ffffad63';
@@ -1568,7 +1531,8 @@ function makeTerrain(world) {
       oval(c,x,y,random()*90,random()*28,i%2 ? '#fff19e1c':'#184a4a12');
     }
   }
-  for (let i = 0; i < 5600; i++) {
+  for (let i = 0; !rough && i < 5600; i++) {
+    if (i % 500 === 0) yield;
     const x = random() * WIDTH,
       y = random() * HEIGHT;
     oval(
@@ -1626,7 +1590,8 @@ function makeTerrain(world) {
       57,
     );
   }
-  for (const {a,b} of world.roads) {
+  for (const {a,b} of rough ? [] : world.roads) {
+    yield;
     for(let i=0;i<dist(a,b)/12;i++){
       const d=random(), x=lerp(a.x,b.x,d)+random()*44-22, y=lerp(a.y,b.y,d)+random()*44-22;
       oval(c,x,y,random()*7+2,random()*3+1,i%2?'#975b2f38':'#fff6c580');
@@ -1673,18 +1638,34 @@ function makeTerrain(world) {
       c.restore();
     }
   }
-  for (let i=0;i<1200;i++) {
+  yield;
+  for (let i=0; !rough && i<1200; i++) {
     const x=4450+random()*1700, y=2350+random()*1800;
     if (waterAt(x,y)) line(c,[[x,y],[x+10+random()*26,y]],'#cdfff555',3);
   }
   // A boundary forest hints at a larger world while keeping the playable map finite.
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; !rough && i < 140; i++) {
+    if (i % 20 === 0) yield;
     const x = random() * WIDTH,
       y = i % 2 ? 50 : HEIGHT - 35;
     drawTree(c, x, y, biomeAt(x, y), 1.1 + random() * 0.6, i % 5);
   }
   return canvas;
 }
+
+function paintNow(painter) {
+  for (;;) {
+    const step = painter.next();
+    if (step.done) return step.value;
+  }
+}
+// Scenery that never moves is baked into square tiles. Close up, only the low
+// plants join the ground, so companions can still walk behind trees. Zoomed
+// out, every tree is baked too and the whole map costs a few dozen images.
+const TILE = 512,
+  FAR_ZOOM = 0.5,
+  TILE_SCALES = [0.0625, 0.125, 0.25, 0.375, 0.5, 0.75, 1, 1.5, 2],
+  GROUND_KINDS = new Set(['flowers', 'grass', 'mushroom', 'shell']);
 
 export function createWorldEngine({
   getState = () => ({}),
@@ -1697,7 +1678,17 @@ export function createWorldEngine({
 } = {}) {
   let settings = getState() || {},
     world = generateWorld(settings.seed || 'pip-wilds'),
-    terrain = null;
+    terrain = null,
+    terrainPainter = null,
+    terrainDetailed = false,
+    miniTerrain = null,
+    vignette = null,
+    detail = 1,
+    slowFrames = 0,
+    steadyFrames = 0;
+  const tiles = new Map();
+  // Sharp copies are made a few per frame, after a first quick version is up.
+  const budget = { sprites: 0, tiles: 0 };
   let canvas = null,
     ctx = null,
     resize = null,
@@ -1769,6 +1760,7 @@ export function createWorldEngine({
   const spatial = new Map();
   function buildIndex() {
     spatial.clear();
+    tiles.clear();
     for (const a of world.assets) {
       const key = Math.floor(a.x / 320) + ',' + Math.floor(a.y / 320);
       if (!spatial.has(key)) spatial.set(key, []);
@@ -2114,20 +2106,98 @@ export function createWorldEngine({
       }
   }
 
-  function cachedAsset(o) {
-    const key = o.kind + ':' + o.biome + ':' + o.variant;
+  function cachedAsset(o, sharp = 1) {
+    const key = o.kind + ':' + o.biome + ':' + o.variant + ':' + sharp;
     if (!assetCache.has(key)) {
       const c = document.createElement('canvas');
-      c.width = o.kind === 'tree' ? 200 : 100;
-      c.height = o.kind === 'tree' ? 235 : 100;
+      const w = o.kind === 'tree' ? 200 : 100,
+        h = o.kind === 'tree' ? 235 : 100;
+      c.width = w * sharp;
+      c.height = h * sharp;
       const a = c.getContext('2d'),
-        x = c.width / 2,
-        y = c.height - 25;
+        x = w / 2,
+        y = h - 25;
+      a.scale(sharp, sharp);
       if (o.kind === 'tree') drawTree(a, x, y, o.biome, 1, o.variant);
       else drawSmall(a, { ...o, x, y, scale: 1 });
       assetCache.set(key, c);
     }
     return assetCache.get(key);
+  }
+  function sharpest(item, sharp) {
+    if (sharp === 1 || assetCache.has(item.kind + ':' + item.biome + ':' + item.variant + ':' + sharp)) return sharp;
+    if (budget.sprites <= 0) return 1;
+    budget.sprites--;
+    return sharp;
+  }
+  function drawAsset(c, item, sharp, sway = 0) {
+    const w = item.kind === 'tree' ? 200 : 100,
+      h = item.kind === 'tree' ? 235 : 100;
+    c.drawImage(
+      cachedAsset(item, sharpest(item, sharp)),
+      item.x - (w / 2) * item.scale + sway,
+      item.y - (h - 25) * item.scale,
+      w * item.scale,
+      h * item.scale,
+    );
+  }
+  function bakeTile(x, y, far, scale) {
+    const tile = document.createElement('canvas'),
+      left = x * TILE,
+      top = y * TILE;
+    tile.width = tile.height = Math.ceil(TILE * scale);
+    const c = tile.getContext('2d', { alpha: false });
+    c.fillStyle = '#c2cfb0';
+    c.fillRect(0, 0, tile.width, tile.height);
+    c.setTransform(tile.width / TILE, 0, 0, tile.width / TILE, 0, 0);
+    c.translate(-left, -top);
+    c.drawImage(terrain, 0, 0, WIDTH, HEIGHT);
+    const nearby = visibleAssets({ left: left - 160, right: left + TILE + 160, top: top - 60, bottom: top + TILE + 320 })
+      .filter((o) => far || GROUND_KINDS.has(o.kind))
+      .sort((a, b) => a.y - b.y);
+    const sharp = scale > 1 ? 2 : 1;
+    for (const o of nearby) drawAsset(c, o, sharp);
+    return tile;
+  }
+  function drawGround(far) {
+    const k = camera.zoom * ratio,
+      ox = (width / 2) * ratio - camera.x * k,
+      oy = (height / 2) * ratio - camera.y * k,
+      scale = TILE_SCALES.find((n) => n >= k * 0.82) || 2,
+      density = settings.density === 'balanced' ? 'b' : 'l',
+      x0 = clamp(Math.floor(-ox / k / TILE), 0, Math.ceil(WIDTH / TILE) - 1),
+      x1 = clamp(Math.floor((canvas.width - ox) / k / TILE), 0, Math.ceil(WIDTH / TILE) - 1),
+      y0 = clamp(Math.floor(-oy / k / TILE), 0, HEIGHT / TILE - 1),
+      y1 = clamp(Math.floor((canvas.height - oy) / k / TILE), 0, HEIGHT / TILE - 1);
+    const stamp = (far ? (camera.zoom < 0.23 ? 'map' : 'far') : 'near') + density + (terrainDetailed ? 1 : 0);
+    let needed = 0;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        needed++;
+        const key = (far ? 'f' : 'n') + x + ',' + y;
+        let entry = tiles.get(key);
+        // A tile at another sharpness still stands in while new ones are baked.
+        if (!entry) {
+          const quick = budget.tiles === Infinity ? scale : Math.min(scale, 1);
+          entry = { scale: quick, stamp, image: bakeTile(x, y, far, quick) };
+        } else if ((entry.scale !== scale || entry.stamp !== stamp) && budget.tiles > 0) {
+          budget.tiles--;
+          entry = { scale, stamp, image: bakeTile(x, y, far, scale) };
+        }
+        tiles.delete(key);
+        tiles.set(key, entry);
+        const left = Math.round(ox + x * TILE * k),
+          top = Math.round(oy + y * TILE * k);
+        ctx.drawImage(entry.image, left, top, Math.round(ox + (x + 1) * TILE * k) - left, Math.round(oy + (y + 1) * TILE * k) - top);
+      }
+    ctx.restore();
+    for (const key of tiles.keys()) {
+      if (tiles.size <= needed + 10) break;
+      tiles.delete(key);
+    }
   }
   function visibleAssets(view) {
     const result = [];
@@ -2485,13 +2555,19 @@ export function createWorldEngine({
   }
   function drawWorld(postcard = false) {
     if (!ctx || !canvas || !width || !height) return;
-    if (!terrain) terrain = makeTerrain(world);
+    if (!terrain) {
+      terrain = paintNow(paintTerrain(world, 0.15, true));
+      terrainPainter = paintTerrain(world, 0.45);
+      terrainDetailed = false;
+    }
+    if (postcard && terrainPainter) finishTerrain(Infinity);
+    budget.sprites = postcard ? Infinity : painted ? 2 : 0;
+    budget.tiles = postcard ? Infinity : painted ? 1 : 0;
     const motion = !reduced() && !paused,
       t = reduced() ? 0 : elapsed,
       o = postcard ? null : getOuting(),
       agents = safeAgents();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#c2cfb0';
     ctx.fillRect(0, 0, width, height);
     ctx.save();
@@ -2499,7 +2575,9 @@ export function createWorldEngine({
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(terrain, 0, 0, WIDTH, HEIGHT);
+    const far = camera.zoom < FAR_ZOOM && !postcard;
+    drawGround(far);
+    const sharp = ratio * camera.zoom > 1.05 ? 2 : 1;
     const view = {
       left: camera.x - width / camera.zoom / 2 - 220,
       right: camera.x + width / camera.zoom / 2 + 220,
@@ -2532,28 +2610,22 @@ export function createWorldEngine({
       const points = [[walker.x, walker.y], ...(walker.target ? [[walker.target.x,walker.target.y]] : []), ...walker.path.map(p=>[p.x,p.y])];
       ctx.save(); ctx.setLineDash([7, 10]); line(ctx, points, '#fff4c6a3', 3 / Math.max(camera.zoom,0.3)); ctx.restore();
     }
-    const drawables = visibleAssets(view).map((o) => ({
-      ...o,
-      layer: 'asset',
-    }));
-    for (const l of world.landmarks)
-      if (within(l)) drawables.push({ ...l, layer: 'landmark' });
-    for (const n of world.npcs)
-      if (within(n)) drawables.push({ ...n, layer: 'npc', original: n });
-    for (const e of world.enemies)
-      if (within(e)) drawables.push({ ...e, layer: 'enemy', original: e });
-    for (const r of postcard ? [] : resourceSpots.values())
-      if (within(r)) drawables.push({ ...r, layer: 'resource' });
-    for (const p of Object.values(companions))
-      if (within(p)) drawables.push({ ...p, layer: 'pet', original: p });
+    const scenery = visibleAssets(view),
+      drawables = [];
+    const add = (layer, item) => drawables.push({ layer, item, y: item.y });
+    if (!far) for (const o of scenery) if (!GROUND_KINDS.has(o.kind)) add('asset', o);
+    for (const l of world.landmarks) if (within(l)) add('landmark', l);
+    for (const n of world.npcs) if (within(n)) add('npc', n);
+    for (const e of world.enemies) if (within(e)) add('enemy', e);
+    for (const r of postcard ? [] : resourceSpots.values()) if (within(r)) add('resource', r);
+    for (const p of Object.values(companions)) if (within(p)) add('pet', p);
     drawables.sort((a, b) => a.y - b.y);
     drawPlayProps(ctx, play.status(), t, motion);
-    visibleCount = drawables.length;
+    visibleCount = drawables.length + (far ? scenery.length : scenery.filter((o) => GROUND_KINDS.has(o.kind)).length);
     const protectedActors = [...Object.values(companions), ...world.npcs];
-    for (const item of drawables) {
-      if (item.layer === 'asset') {
-        const sprite = cachedAsset(item),
-          sway =
+    for (const { layer, item } of drawables) {
+      if (layer === 'asset') {
+        const sway =
             motion && item.kind === 'tree'
               ? Math.sin(t * 0.8 + item.phase) * 1.3
               : 0;
@@ -2568,19 +2640,13 @@ export function createWorldEngine({
               p.y > item.y - 210 * item.scale,
           );
         if (occludesPet) ctx.globalAlpha = postcard || play.status() ? 0.10 : 0.20;
-        ctx.drawImage(
-          sprite,
-          item.x - (sprite.width / 2) * item.scale + sway,
-          item.y - (sprite.height - 25) * item.scale,
-          sprite.width * item.scale,
-          sprite.height * item.scale,
-        );
+        drawAsset(ctx, item, sharp, sway);
         ctx.globalAlpha = 1;
-      } else if (item.layer === 'landmark') drawLandmark(ctx, item, t, motion);
-      else if (item.layer === 'pet')
-        drawCompanion(item.original, agents[item.id], o, motion);
-      else if (item.layer === 'npc') drawNPC(item.original, o, motion);
-      else if (item.layer === 'enemy') drawEnemy(item.original, motion);
+      } else if (layer === 'landmark') drawLandmark(ctx, item, t, motion);
+      else if (layer === 'pet')
+        drawCompanion(item, agents[item.id], o, motion);
+      else if (layer === 'npc') drawNPC(item, o, motion);
+      else if (layer === 'enemy') drawEnemy(item, motion);
       else drawResource(item, motion);
     }
     drawPlayProps(ctx, play.status(), t, motion, true);
@@ -2740,16 +2806,18 @@ export function createWorldEngine({
         oval(ctx, x, y, 8, 8, '#f7e7a01a');
       }
     ctx.globalAlpha = 1;
-    const vignette = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      Math.min(width, height) * 0.25,
-      width / 2,
-      height / 2,
-      Math.max(width, height) * 0.67,
-    );
-    vignette.addColorStop(0, '#304b3b00');
-    vignette.addColorStop(1, '#304b3b22');
+    if (!vignette) {
+      vignette = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        Math.min(width, height) * 0.25,
+        width / 2,
+        height / 2,
+        Math.max(width, height) * 0.67,
+      );
+      vignette.addColorStop(0, '#304b3b00');
+      vignette.addColorStop(1, '#304b3b22');
+    }
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, width, height);
   }
@@ -2797,7 +2865,15 @@ export function createWorldEngine({
     ctx.save();
     round(ctx, mx, my, mw, mh, 7);
     ctx.clip();
-    ctx.drawImage(terrain, mx, my, mw, mh);
+    const mini = Math.round(mw * ratio);
+    if (miniTerrain?.width !== mini || miniTerrain.source !== terrain) {
+      miniTerrain = document.createElement('canvas');
+      miniTerrain.width = mini;
+      miniTerrain.height = Math.round(mh * ratio);
+      miniTerrain.source = terrain;
+      miniTerrain.getContext('2d').drawImage(terrain, 0, 0, miniTerrain.width, miniTerrain.height);
+    }
+    ctx.drawImage(miniTerrain, mx, my, mw, mh);
     for (const l of world.landmarks)
       oval(
         ctx,
@@ -3087,17 +3163,44 @@ export function createWorldEngine({
       keys.clear();
     } else if (canvas && !dead && !raf) raf = requestAnimationFrame(frame);
   }
+  function finishTerrain(budget) {
+    const until = performance.now() + budget;
+    while (terrainPainter && performance.now() < until) {
+      const step = terrainPainter.next();
+      if (!step.done) continue;
+      terrain = step.value;
+      terrainPainter = null;
+      terrainDetailed = true;
+    }
+  }
+  // Trade a little sharpness for smooth motion when the device cannot keep up.
+  function watchPace(gap) {
+    if ((settings.quality || 'auto') !== 'auto' || gap <= 0 || gap > 250) return;
+    if (gap > 26) { slowFrames++; steadyFrames = 0; }
+    else if (++steadyFrames > 20) slowFrames = 0;
+    if (slowFrames < 45) return;
+    slowFrames = 0;
+    if (detail > 0.5 && ratio > 1) { detail = Math.max(0.5, detail - 0.25); measure(); }
+  }
   function frame(time) {
     raf = 0;
     if (!canvas || dead || document.hidden || !canvas.isConnected) return;
-    const delta = lastTime ? clamp((time - lastTime) / 1000, 0, 0.1) : 0;
+    const gap = lastTime ? time - lastTime : 0;
+    // Scenery looks the same at 60 frames a second; a 120 Hz screen saves the
+    // battery. Dragging, pinching and zooming keep the full rate.
+    const handling = pointers.size || keys.size || Math.abs(camera.zoom - camera.targetZoom) > .003;
+    if (gap && gap < 12 && !handling) { raf = requestAnimationFrame(frame); return; }
+    const delta = clamp(gap / 1000, 0, 0.1);
     lastTime = time;
+    if (terrainPainter) finishTerrain(6);
+    else if (!paused) watchPace(gap);
     if (!paused) elapsed += delta;
     frames++;
     update(delta);
     // Keep live state fresh while a paused scene uses much less drawing work.
     // Pointer/keyboard camera movement and zoom still paint immediately.
-    if (!paused || pointers.size || keys.size || Math.abs(camera.zoom - camera.targetZoom) > .003 || time - lastPaint >= 250) {
+    const still = paused || (reduced() && !Object.values(companions).some(p => p.walking) && !play.status());
+    if (!still || handling || time - lastPaint >= 250) {
       drawWorld();
       lastPaint = time;
     }
@@ -3113,7 +3216,9 @@ export function createWorldEngine({
       camera.zoom = camera.targetZoom = clamp(Math.min(width/550,height/480), .54, 1);
       firstMeasure = false;
     }
-    ratio = clamp(globalThis.devicePixelRatio || 1, 1, 2);
+    const screen = clamp(globalThis.devicePixelRatio || 1, 1, 2);
+    ratio = settings.quality === 'light' ? 1 : settings.quality === 'sharp' ? screen : Math.max(1, screen * detail);
+    vignette = null;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     bounds();
@@ -3183,7 +3288,7 @@ export function createWorldEngine({
   function regenerate(seed) {
     play.cancel(elapsed);
     world = generateWorld(seed);
-    terrain = null;
+    terrain = terrainPainter = miniTerrain = null;
     assetCache.clear();
     buildIndex();
     resourceSpots.clear();
@@ -3249,7 +3354,8 @@ export function createWorldEngine({
         MIN_ZOOM,
         1.8,
       );
-    } else if (type === 'pause') paused = payload.paused !== false;
+    } else if (type === 'quality') { settings = getState() || {}; detail = 1; slowFrames = 0; if (canvas) measure(); }
+    else if (type === 'pause') paused = payload.paused !== false;
     else if (type === 'regenerate')
       regenerate(String(payload.seed || settings.seed || 'pip-wilds'));
     else if (
@@ -3336,6 +3442,8 @@ export function createWorldEngine({
       ),
       resources: resourceSpots.size,
       cachedAssets: assetCache.size,
+      tiles: tiles.size,
+      pixelRatio: ratio,
       touring,
       biome: biomeAt(camera.x, camera.y),
       following: followOverride || settings.follow || 'milo',
@@ -3349,7 +3457,8 @@ export function createWorldEngine({
     play.cancel(elapsed);
     detach();
     dead = true;
-    terrain = null;
+    terrain = terrainPainter = miniTerrain = null;
+    tiles.clear();
     assetCache.clear();
     resourceSpots.clear();
     particles.length = 0;

@@ -30,3 +30,147 @@
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+
+/* Grouped sidebar */
+.nav-group {
+  display: grid;
+  gap: 2px;
+}
+.nav-title {
+  padding: 10px 15px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.nav-group:first-child .nav-title {
+  padding-top: 0;
+}
+.sidebar nav {
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sidebar nav button {
+    min-height: 37px;
+    padding-block: 7px;
+  }
+}
+
+/* The view picker */
+.view-picker nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.view-picker .view-group h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.view-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.view-card {
+  position: relative;
+  min-width: 0;
+}
+.view-card[hidden],
+.view-group[hidden] {
+  display: none;
+}
+.view-picker nav .view-card > [data-page] {
+  width: 100%;
+  height: 100%;
+  min-height: 64px;
+  align-items: flex-start;
+  padding: 11px 44px 11px 13px;
+  line-height: 1.35;
+}
+.view-picker nav .view-card > [data-page] > svg {
+  margin-top: 1px;
+}
+.view-picker nav .view-card > [data-page] {
+  padding-bottom: 32px;
+}
+.view-card::after {
+  content: attr(data-hint);
+  position: absolute;
+  left: 44px;
+  right: 10px;
+  bottom: 11px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.view-picker nav .dock-pin {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.view-picker nav .dock-pin svg {
+  width: 17px;
+  height: 17px;
+}
+.view-picker nav .dock-pin[aria-pressed='true'] {
+  color: var(--orange);
+}
+.dock-pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+@media (max-width: 430px) {
+  .view-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .view-picker nav .view-card > [data-page] {
+    min-height: 58px;
+  }
+}
+
+/* Phone dock: the starred screens first, and one button for everything else */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) and (max-width: 1000px) {
+  .mobile-nav button,
+  .mobile-nav .dock-more {
+    flex-basis: max(68px, calc((100vw - 92px) / 4));
+  }
+  .mobile-nav .dock-more {
+    position: sticky;
+    right: -6px;
+    z-index: 1;
+    flex-basis: 66px;
+    margin-left: auto;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--paper);
+    box-shadow: -10px 0 14px -10px #39302530;
+  }
+  .mobile-nav {
+    scrollbar-width: none;
+    scroll-padding-right: 70px;
+  }
+  .mobile-nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Text followed directly by a button needs a little air */
+.page .help + button,
+.page p + .row,
+.page .help + .notice {
+  margin-top: 14px;
+}

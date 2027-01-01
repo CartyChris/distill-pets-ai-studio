@@ -17,10 +17,8 @@ import {
 } from './transfer-flow.js';
 import { createMemoryBank, MEMORY_LIMITS } from './memory-engine.js';
 import { parseLocalModel } from './local-model-id.js';
-import { gardenZip } from './field-kits.js';
+import { gardenZip, handoffFiles } from './kit-loader.js';
 import { cleanGarden } from './dataset-engine.js';
-import runner from '../bridge/plan_handoff.py?raw';
-import planHelp from '../bridge/PLAN.md?raw';
 import './transfer-lab.css';
 
 const field = (id) => document.getElementById('tl-' + id);
@@ -464,7 +462,7 @@ export function createTransferLab(d) {
         lab.candidate = s.instructions;
         return d.download(
           'Distill-Pets-Local-Training.zip',
-          gardenZip(
+          await gardenZip(
             lab,
             'Use reviewed.jsonl for training. Hold out heldout.jsonl for the first comparison. Choose MLX.md on Apple Silicon, README.md for Transformers, or GGUF.md for direct testing. candidate.txt contains your reviewed instructions. Start with python bridge.py inspect.',
           ),
@@ -545,11 +543,12 @@ export function createTransferLab(d) {
         if (key === 'bridge') {
           if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(req.model))
             throw Error('Use a Codex model ID or default.');
+          const { handoffTool, handoffHelp } = await handoffFiles();
           return d.download(
             'Codex-' + role + '.zip',
             zipSync({
-              'bridge/plan_handoff.py': strToU8(runner),
-              'PLAN.md': strToU8(planHelp),
+              'bridge/plan_handoff.py': strToU8(handoffTool),
+              'PLAN.md': strToU8(handoffHelp),
               'request.json': strToU8(JSON.stringify(req, null, 2)),
             }),
             zip,
